@@ -1,0 +1,39 @@
+spring:
+  application:
+    # 服务名：Nacos 中显示的注册名，也是 Feign 调用时用的名字
+    name: tour-content
+  profiles:
+    active: dev
+  cloud:
+    # Nacos 注册中心 + 配置中心（部署时改环境变量或用 Nacos 控制台配置）
+    nacos:
+      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:dev}
+      config:
+        file-extension: yml
+        namespace: ${NACOS_NAMESPACE:dev}
+        import-check:
+          enabled: false
+
+server:
+  port: 8105
+
+# 监控端点：/actuator/health 用于健康检查
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.tourism: debug
+
+# Sentinel 默认不在启动时强依赖 Dashboard，联调时再开启
+feign:
+  sentinel:
+    enabled: true

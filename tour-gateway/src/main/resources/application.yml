@@ -1,0 +1,71 @@
+spring:
+  application:
+    name: tour-gateway
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:dev}
+      config:
+        file-extension: yml
+        namespace: ${NACOS_NAMESPACE:dev}
+        import-check:
+          enabled: false
+    gateway:
+      # 路由规则：/api/v1/<服务>/** 转发到对应微服务（M0 先用固定地址，后续换 Nacos 服务发现）
+      routes:
+        - id: tour-user
+          uri: http://localhost:8101
+          predicates:
+            - Path=/api/v1/user/**
+        - id: tour-resource
+          uri: http://localhost:8102
+          predicates:
+            - Path=/api/v1/resource/**
+        - id: tour-lodging
+          uri: http://localhost:8103
+          predicates:
+            - Path=/api/v1/lodging/**
+        - id: tour-order
+          uri: http://localhost:8104
+          predicates:
+            - Path=/api/v1/order/**
+        - id: tour-content
+          uri: http://localhost:8105
+          predicates:
+            - Path=/api/v1/content/**
+        - id: tour-marketing
+          uri: http://localhost:8106
+          predicates:
+            - Path=/api/v1/marketing/**
+        - id: tour-ai
+          uri: http://localhost:8107
+          predicates:
+            - Path=/api/v1/ai/**
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+
+server:
+  port: 8080
+
+management:
+  endpoint:
+    gateway:
+      enabled: true
+    health:
+      show-details: always
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway,refresh
+
+logging:
+  level:
+    com.tourism: debug
