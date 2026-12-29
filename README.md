@@ -71,7 +71,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-nacos.ps1
 powershell -ExecutionPolicy Bypass -File scripts\start-all.ps1
 ```
 
-它会先确认 Nacos 在跑，再把 8 个 jar 依次拉起（每个窗口最小化，日志在 `logs\`）。
+它会先确认 Nacos 在跑，再用 JDK 17 的 javaw.exe 把 8 个 jar 在后台静默拉起（**不弹黑窗口**；脚本 1 秒内返回）。这些服务没有控制台窗口，标准输出被丢弃；要看启动日志可临时用 `java -jar` 手工前台跑一个。
 
 ### 第 4 步：验证
 

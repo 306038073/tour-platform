@@ -2,7 +2,7 @@
 # 用法：在仓库根目录执行  powershell -ExecutionPolicy Bypass -File scripts\start-all.ps1
 # 前置：已用 JDK 17 打包（mvn -DskipTests package）。若 jar 不存在，本脚本会先执行 mvn 打包。
 $root = Split-Path -Parent $PSScriptRoot
-$java = (Get-Command java).Source
+$javaHome = 'C:\Users\wzc\Tools\JDK\jdk-17.0.21.1+2'; $java = (Join-Path $javaHome 'bin\javaw.exe'); if (-not (Test-Path $java)) { $java = (Get-Command javaw -ErrorAction SilentlyContinue).Source }
 
 # 1) 先确保 Nacos 就绪（NACOS_ADDR 默认 127.0.0.1:18848）
 $nacosAddr = if ($env:NACOS_ADDR) { $env:NACOS_ADDR } else { '127.0.0.1:18848' }
@@ -46,9 +46,9 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 foreach ($m in $modules) {
   $jar = Join-Path $root $m.jar
   if (-not (Test-Path $jar)) { Write-Host "[skip] $($m.name) 未打包"; continue }
-  Start-Process -FilePath $java -ArgumentList '-Xmx384m','-jar',$jar -WindowStyle Minimized -RedirectStandardOutput (Join-Path $logDir ($m.name + '.out.log')) -RedirectStandardError (Join-Path $logDir ($m.name + '.err.log'))
+  Start-Process -FilePath $java -ArgumentList '-Xmx384m','-jar',$jar -WindowStyle Hidden
   Write-Host "[start] $($m.name)"
 }
-Write-Host "已启动，日志在 $logDir"
+Write-Host "已启动（后台静默运行，不弹黑窗）"
 Write-Host "网关入口: http://localhost:8080  验证: curl http://localhost:8080/api/v1/user/ping"
 Write-Host "Nacos 控制台: http://localhost:18848/nacos  （账号 nacos / nacos）"
