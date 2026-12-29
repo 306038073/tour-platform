@@ -36,7 +36,14 @@
 
 ## 二、每天怎么启动（照着做就行）
 
-打开 PowerShell（开始菜单搜 "PowerShell"），进入仓库目录：
+### 最省事：直接双击（不用开命令行）
+
+- **启动**：双击项目根目录的 `一键启动.bat` → 自动检查 MySQL / Redis → 起 Nacos → 起 8 个服务。
+- **停止**：双击 `一键停止.bat` → 停 8 个服务 + Nacos 容器（MySQL / Redis 是 Windows 服务，不动）。
+
+两个 bat 是纯英文（避免中文编码在 cmd 里乱码）。它们内部就是下面几条命令的合集。
+
+### 手动版：打开 PowerShell（开始菜单搜 "PowerShell"），进入仓库目录：
 
 ```powershell
 cd F:\DSHworkworkspace\tour-platform
@@ -154,3 +161,5 @@ tour-platform\
 - **`mvn` 报 Java 版本不对**：本项目要 JDK 17，确认 `echo $env:JAVA_HOME` 指向 `C:\Users\wzc\Tools\JDK\jdk-17.0.21.1+2`。
 - **拉 Docker 镜像超时**：Docker Hub 直连不通，用 `docker.m.daocloud.io/` 开头的镜像地址。
 - **内存不够**（8 个 JVM 约 1.8GB）：不用全开时，只开你要测的那几个服务 + 网关。`start-all.ps1` 给每个服务的堆上限是 `-Xmx384m`。
+- **脚本里的中文**：`scripts\*.ps1` 文件必须带 UTF-8 BOM，否则 Windows 自带的 PowerShell 5.1 会把中文按 GBK 读，报 `Missing closing '}'`。改脚本时注意别把 BOM 弄丢。`.bat` 保持纯英文最稳。
+- **Docker Desktop 的 `vmmemWSL` 内存**：这是 WSL2 虚拟机的预留内存（上限由 `C:\Users\wzc\.wslconfig` 的 `memory=5GB` 决定，会慢慢涨到上限、不主动还）。不用 Nacos 时双击 `一键停止.bat` 或退出 Docker Desktop 可释放；`wsl --shutdown` 也能立刻回收。

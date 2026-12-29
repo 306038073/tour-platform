@@ -1,21 +1,18 @@
 @echo off
 chcp 65001 >nul
-title 智慧文旅平台 - 一键停止
+title Tour Platform - Stop
 cd /d "%~dp0"
 
 echo ============================================
-echo   智慧文旅平台 一键停止
+echo   Tour Platform - Stop All
 echo ============================================
 echo.
 
-echo [1/2] 停止 8 个后端服务 ...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\stop-all.ps1"
-
-echo.
-echo [2/2] 停止 Nacos 容器 ...
+echo Stopping the 8 backend services AND the Nacos container ...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\stop-all.ps1" -WithNacos
 
 echo.
-echo 已全部停止。MySQL / Redis 是 Windows 服务，如需停止请看 README。
-echo 本窗口 5 秒后自动关闭 ...
+echo Done. MySQL / Redis are Windows services, see README to stop them too.
+echo (Want to stop only the Java services and keep Nacos? run: scripts\stop-all.ps1)
+echo This window closes in 5 seconds ...
 timeout /t 5 >nul
