@@ -1,4 +1,4 @@
-# 启动 Nacos 服务端（Docker 单机模式，开发用）
+﻿# 启动 Nacos 服务端（Docker 单机模式，开发用）
 # 用法：在仓库根目录执行  powershell -ExecutionPolicy Bypass -File scripts\start-nacos.ps1
 # 说明：本机 8848 落在 Windows 保留端口段，Docker 无法绑定，故宿主用 18848/19848
 #       映射到容器内 8848/9848（gRPC 端口固定为 主端口+1000）。项目里 NACOS_ADDR 默认值已同步为 127.0.0.1:18848。

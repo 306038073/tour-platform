@@ -1,4 +1,4 @@
-# 一键启动全部后端服务（开发用）：先拉起 Nacos，再按端口依次启动 8 个服务
+﻿# 一键启动全部后端服务（开发用）：先拉起 Nacos，再按端口依次启动 8 个服务
 # 用法：在仓库根目录执行  powershell -ExecutionPolicy Bypass -File scripts\start-all.ps1
 # 前置：已用 JDK 17 打包（mvn -DskipTests package）。若 jar 不存在，本脚本会先执行 mvn 打包。
 $root = Split-Path -Parent $PSScriptRoot

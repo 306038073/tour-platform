@@ -1,4 +1,4 @@
-# 检查 MySQL root 密码是否正确（不保存密码、不打印密码）
+﻿# 检查 MySQL root 密码是否正确（不保存密码、不打印密码）
 # 用法：在任意 PowerShell 窗口里执行本文件；或创建快捷方式
 $OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $mysql = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
