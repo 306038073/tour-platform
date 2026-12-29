@@ -5,7 +5,7 @@ spring:
     active: dev
   cloud:
     nacos:
-      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      server-addr: ${NACOS_ADDR:127.0.0.1:18848}
       discovery:
         namespace: ${NACOS_NAMESPACE:dev}
       config:

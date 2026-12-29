@@ -7,7 +7,7 @@ spring:
   cloud:
     # Nacos 注册中心 + 配置中心（部署时改环境变量或用 Nacos 控制台配置）
     nacos:
-      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      server-addr: ${NACOS_ADDR:127.0.0.1:18848}
       discovery:
         namespace: ${NACOS_NAMESPACE:dev}
       config:
