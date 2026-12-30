@@ -19,34 +19,35 @@ spring:
         import-check:
           enabled: false
     gateway:
-      # 路由规则：/api/v1/<服务>/** 转发到对应微服务（M0 先用固定地址，后续换 Nacos 服务发现）
+      # 路由规则（M2.1 改为按服务名走 Nacos）：/api/v1/<域>/** → lb://<服务名>
+      # 好处：某服务换端口/多实例/迁移机器，网关不用改任何配置；由 Nacos 服务发现自动找到它
       routes:
         - id: tour-user
-          uri: http://localhost:8101
+          uri: lb://tour-user
           predicates:
             - Path=/api/v1/user/**
         - id: tour-resource
-          uri: http://localhost:8102
+          uri: lb://tour-resource
           predicates:
             - Path=/api/v1/resource/**
         - id: tour-lodging
-          uri: http://localhost:8103
+          uri: lb://tour-lodging
           predicates:
             - Path=/api/v1/lodging/**
         - id: tour-order
-          uri: http://localhost:8104
+          uri: lb://tour-order
           predicates:
             - Path=/api/v1/order/**
         - id: tour-content
-          uri: http://localhost:8105
+          uri: lb://tour-content
           predicates:
             - Path=/api/v1/content/**
         - id: tour-marketing
-          uri: http://localhost:8106
+          uri: lb://tour-marketing
           predicates:
             - Path=/api/v1/marketing/**
         - id: tour-ai
-          uri: http://localhost:8107
+          uri: lb://tour-ai
           predicates:
             - Path=/api/v1/ai/**
       globalcors:
