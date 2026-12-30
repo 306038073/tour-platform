@@ -1,0 +1,27 @@
+package com.tourism.content.dto;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+/** 发布评价。 */
+@Data
+public class ReviewSaveRequest {
+    /** SCENIC / SPOT / FOOD / LODGING */
+    private String targetType;
+    @NotNull(message = "评价对象不能为空")
+    private Long targetId;
+    private String orderNo;
+    @NotNull(message = "评分不能为空")
+    @Min(value = 1, message = "评分 1-5")
+    @Max(value = 5, message = "评分 1-5")
+    private Integer rating;
+    @NotBlank(message = "评价内容不能为空")
+    @Size(max = 1000, message = "评价内容最长 1000 字")
+    private String content;
+    private String images;
+    private String tags;
+}

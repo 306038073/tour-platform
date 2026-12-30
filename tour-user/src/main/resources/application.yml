@@ -66,6 +66,7 @@ logging:
 # JWT：网关(8080)校验、用户服务签发，两边必须用同一份 secret/issuer。
 # 生产环境用环境变量 TOUR_JWT_SECRET 覆盖；本地默认值仅用于开发。
 tour:
+  internal-token: ${TOUR_INTERNAL_TOKEN:tour-internal-dev-2026}
   jwt:
     secret: ${TOUR_JWT_SECRET:tour-platform-dev-secret-change-me-2026-please}
     issuer: ${TOUR_JWT_ISSUER:tour-platform}
@@ -83,3 +84,4 @@ tour:
 feign:
   sentinel:
     enabled: true
+
