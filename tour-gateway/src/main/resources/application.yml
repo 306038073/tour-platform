@@ -58,6 +58,9 @@ tour:
   jwt:
     secret: ${TOUR_JWT_SECRET:tour-platform-dev-secret-change-me-2026-please}
     issuer: ${TOUR_JWT_ISSUER:tour-platform}
+  # Sentinel 网关流控：登录/注册接口每 IP 每秒次数（默认 10；管理员登录默认一半）
+  sentinel:
+    login-qps: ${TOUR_LOGIN_QPS:10}
 
 server:
   port: 8080

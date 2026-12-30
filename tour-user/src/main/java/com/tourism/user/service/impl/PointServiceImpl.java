@@ -8,6 +8,7 @@ import com.tourism.user.entity.PointLog;
 import com.tourism.user.entity.UserMember;
 import com.tourism.user.mapper.PointLogMapper;
 import com.tourism.user.mapper.UserMemberMapper;
+import com.tourism.user.service.MemberLevelService;
 import com.tourism.user.service.PointService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,10 +31,13 @@ public class PointServiceImpl implements PointService {
 
     private final UserMemberMapper memberMapper;
     private final PointLogMapper pointLogMapper;
+    private final MemberLevelService memberLevelService;
 
-    public PointServiceImpl(UserMemberMapper memberMapper, PointLogMapper pointLogMapper) {
+    public PointServiceImpl(UserMemberMapper memberMapper, PointLogMapper pointLogMapper,
+                            MemberLevelService memberLevelService) {
         this.memberMapper = memberMapper;
         this.pointLogMapper = pointLogMapper;
+        this.memberLevelService = memberLevelService;
     }
 
     @Override
@@ -51,6 +55,8 @@ public class PointServiceImpl implements PointService {
                 .set(UserMember::getTotalPoints, total)
                 .set(UserMember::getGrowthValue, m.getGrowthValue() == null ? value : m.getGrowthValue() + value));
         writeLog(userId, value, after, reason, bizNo, remark);
+        // 累计积分变动后自动重算会员等级（只升不降）
+        memberLevelService.refreshLevel(userId);
         return after;
     }
 

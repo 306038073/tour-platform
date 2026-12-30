@@ -65,6 +65,9 @@ tour:
     secret: ${TOUR_JWT_SECRET:tour-platform-dev-secret-change-me-2026-please}
     issuer: ${TOUR_JWT_ISSUER:tour-platform}
     expire-seconds: ${TOUR_JWT_EXPIRE_SECONDS:604800}
+  # 会员等级阈值（累计积分；依次是 1/2/3/4 级门槛）——ADR-009 可配置，改这里不用改代码
+  member:
+    thresholds: ${TOUR_MEMBER_THRESHOLDS:0,1000,5000,20000}
 
 # Sentinel 默认不在启动时强依赖 Dashboard，联调时再开启
 feign:
