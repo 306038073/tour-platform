@@ -174,7 +174,9 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         return path.matches("^/api/v1/lodging/(homestay|room|calendar).*")
                 || path.matches("^/api/v1/content/(note|guide|review|comment)(/[^/]+)?$")
                 || path.equals("/api/v1/order/coupon/available")
-                || path.matches("^/api/v1/marketing/(coupon|promotion).*");
+                || path.matches("^/api/v1/marketing/(promotion|seckill|groupbuy|banner)$")
+                || path.matches("^/api/v1/marketing/groupbuy/\\d+/teams$")
+                || path.matches("^/api/v1/marketing/team/\\d+$");
     }
 
     /** 返回统一响应体的 401/403，避免前端按 code 判断时解析失败 */

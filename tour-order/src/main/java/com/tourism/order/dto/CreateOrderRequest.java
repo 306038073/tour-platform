@@ -23,4 +23,7 @@ public class CreateOrderRequest {
     private String remark;
     private String contactName;
     private String contactPhone;
+
+    /** 内部使用：营销价覆盖（秒杀/拼团价），为空则按票种原价。只允许内部接口传。 */
+    private java.math.BigDecimal priceOverride;
 }

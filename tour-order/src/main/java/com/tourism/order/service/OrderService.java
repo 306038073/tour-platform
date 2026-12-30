@@ -36,4 +36,7 @@ public interface OrderService {
 
     /** 管理员统计：各状态数量 + 今日成交额 */
     Map<String, Object> stats();
+
+    /** 内部：以营销价下单并立即支付（秒杀/拼团用，不允许外部调用；返回订单摘要） */
+    Map<String, Object> internalCreateAndPay(Long userId, CreateOrderRequest req);
 }

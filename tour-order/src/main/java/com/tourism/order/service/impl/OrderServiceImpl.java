@@ -68,6 +68,10 @@ public class OrderServiceImpl implements OrderService {
     private final CouponService couponService;
     private final ObjectMapper objectMapper;
 
+    /** 内部下单时的营销价覆盖（ThreadLocal，外部接口永远为 null） */
+    private static final ThreadLocal<BigDecimal> PRICE_OVERRIDE = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> INTERNAL_CALL = new ThreadLocal<>();
+
     @Value("${order.items.max-quantity:10}")
     private int maxQuantity;
     @Value("${order.pay-timeout-minutes:30}")
@@ -103,6 +107,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // 1) 组装订单号；校验数量上限；按每一行解析商品信息
+        BigDecimal internalPriceOverride = PRICE_OVERRIDE.get();
         String orderNo = genOrderNo();
         BigDecimal totalAmount = BigDecimal.ZERO;
         BigDecimal payAmount;
@@ -139,6 +144,10 @@ public class OrderServiceImpl implements OrderService {
                 BigDecimal unitPrice = decimalOf(ticket.get("price"));
                 if (unitPrice == null) {
                     throw new BizException(ErrorCodes.BIZ_NOT_FOUND, "票种价格异常");
+                }
+                // 内部营销价（秒杀/拼团）：只允许通过 internalCreateAndPay 传入（外部 Controller 不接受该字段）
+                if (internalPriceOverride != null && internalPriceOverride.compareTo(BigDecimal.ZERO) >= 0) {
+                    unitPrice = internalPriceOverride;
                 }
                 // 预扣库存（原子、幂等）
                 Map<String, Object> lockReq = new HashMap<>();
@@ -507,6 +516,27 @@ public class OrderServiceImpl implements OrderService {
         res.put("todayPaidCount", paidToday.size());
         res.put("todayPaidAmount", sum.setScale(2, RoundingMode.HALF_UP));
         return res;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> internalCreateAndPay(Long userId, CreateOrderRequest req) {
+        // 只允许内部调用（Controller /internal 已校验 token）；priceOverride 仅在此生效
+        BigDecimal override = req.getPriceOverride();
+        PRICE_OVERRIDE.set(override);
+        try {
+            OrderDetailVO d = create(userId, req);
+            OrderDetailVO paid = pay(userId, d.getOrder().getOrderNo(), "MOCK");
+            Map<String, Object> res = new LinkedHashMap<>();
+            res.put("orderNo", paid.getOrder().getOrderNo());
+            res.put("payAmount", paid.getOrder().getPayAmount());
+            res.put("status", paid.getOrder().getStatus());
+            res.put("statusLabel", paid.getOrder().getStatusLabel());
+            res.put("codes", paid.getCodes());
+            return res;
+        } finally {
+            PRICE_OVERRIDE.remove();
+        }
     }
 
     // ==================== 工具 ====================
