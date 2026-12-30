@@ -5,180 +5,292 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>智慧文旅 · 帮我排行程</title>
 <style>
-  :root{--ink:#1f2329;--sub:#6b7280;--line:#eceef2;--brand:#2f6bff;--bg:#f7f8fa;--card:#fff}
+  /* ============================================================
+     行程向导 v2（2026-12-30）：按用户反馈重做
+     原则：一次只问一件事；大按钮、宽留白、少文字；用图标和卡片代替表单
+     Step1 去哪儿、玩多久 → Step2 你喜欢什么 → Step3 几个人、花多少 → 生成
+     ============================================================ */
+  :root{--ink:#1f2329;--sub:#6b7280;--line:#eceef2;--brand:#2f6bff;--bg:#f7f8fa;--card:#fff;
+        --accent:#b5442e;--paper:#f7f4ee;--spring:cubic-bezier(.34,1.56,.64,1);--r:20px}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-  .wrap{max-width:920px;margin:0 auto;padding:28px 18px 60px}
-  h1{font-size:24px;margin:0 0 4px;letter-spacing:.5px}
-  .sub{color:var(--sub);font-size:13px;margin-bottom:22px}
-  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;box-shadow:0 6px 24px rgba(31,35,41,.05)}
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
-  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;user-select:none;transition:.15s}
-  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
-  label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub);flex:1;min-width:110px}
-  input,select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
-  .go{margin-top:8px;background:var(--brand);color:#fff;border:0;border-radius:12px;padding:11px 22px;font-size:15px;cursor:pointer;transition:.15s}
-  .go:disabled{opacity:.6;cursor:wait}
-  .go:hover{filter:brightness(1.05)}
-  .summary{margin:22px 0 10px;background:linear-gradient(135deg,#fff 0%,#f2f6ff 100%);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
-  .summary b{font-size:15px}
-  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-  .tag{font-size:12px;color:var(--sub);background:#eef2ff;border-radius:999px;padding:2px 10px}
-  .day{margin:18px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-  .dayhead{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);font-weight:600}
-  .dayhead .w{font-weight:400;font-size:13px;color:var(--sub)}
-  .ev{margin:0 18px;margin-top:12px;padding:8px 12px;background:#fff7e8;border:1px solid #ffe2b0;border-radius:10px;font-size:13px}
+  html,body{margin:0}
+  body{background:linear-gradient(180deg,#fbfaf7 0%,#f4f1ea 100%);color:var(--ink);min-height:100vh;
+       font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 20px 80px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:1px}
+  .logo .dot{width:30px;height:30px;border-radius:10px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px}
+  .backlink{font-size:13px;color:var(--sub);text-decoration:none}
+  .backlink:hover{color:var(--accent)}
+  h1{font-size:30px;line-height:1.25;margin:14px 0 6px;letter-spacing:.5px}
+  .sub{color:var(--sub);font-size:14px;margin:0 0 26px}
+
+  /* 步骤指示：三颗小点 + 当前步说明 */
+  .steps{display:flex;gap:8px;margin-bottom:26px}
+  .steps i{height:5px;border-radius:99px;background:#e5e0d5;flex:1;transition:background .3s}
+  .steps i.on{background:var(--accent)}
+  .steplabel{font-size:12px;color:var(--ink-3,#8b94a3);letter-spacing:1px;margin-bottom:8px}
+
+  /* 每步一个"舞台卡"，一屏一事 */
+  .stage{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px 26px;box-shadow:0 18px 50px rgba(31,36,48,.07);animation:rise .35s var(--spring)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+  .q{font-size:20px;font-weight:700;margin:0 0 4px}
+  .qhint{font-size:13px;color:var(--sub);margin:0 0 20px}
+
+  /* 大选择卡：城市/天数 */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+  .tile{border:2px solid var(--line);background:#fff;border-radius:18px;padding:18px 14px;cursor:pointer;text-align:center;transition:transform .22s var(--spring),border-color .18s,box-shadow .18s;font-family:inherit;color:var(--ink)}
+  .tile:hover{transform:translateY(-3px);border-color:#d9d2c3;box-shadow:0 8px 22px rgba(31,36,48,.08)}
+  .tile.on{border-color:var(--accent);background:#fff7f3;box-shadow:0 8px 22px rgba(181,68,46,.12)}
+  .tile .ic{font-size:26px;display:block;margin-bottom:4px}
+  .tile b{display:block;font-size:16px}
+  .tile small{color:var(--sub);font-size:12px}
+  .daysrow{display:flex;gap:10px;margin-top:22px}
+  .daysrow .tile{flex:1;padding:14px 8px}
+
+  /* 偏好：大胶囊，带图标，选中弹一下 */
+  .prefs{display:flex;flex-wrap:wrap;gap:10px}
+  .pref{border:2px solid var(--line);background:#fff;border-radius:999px;padding:10px 18px;font-size:15px;cursor:pointer;user-select:none;transition:transform .22s var(--spring),border-color .18s,background .18s;font-family:inherit;color:var(--ink);display:flex;align-items:center;gap:6px}
+  .pref:hover{transform:translateY(-2px)}
+  .pref.on{border-color:var(--accent);background:var(--accent);color:#fff;transform:scale(1.04)}
+  .pref .em{font-size:17px}
+
+  /* 数字步进：人数/预算用大号加减 */
+  .stepper{display:flex;align-items:center;gap:18px;margin:6px 0 26px}
+  .stepper button{width:46px;height:46px;border-radius:50%;border:0;background:#f1ece2;font-size:22px;cursor:pointer;color:var(--ink);transition:.18s;font-family:inherit}
+  .stepper button:hover{background:var(--accent);color:#fff}
+  .stepper .num{font-size:40px;font-weight:800;min-width:74px;text-align:center;letter-spacing:1px}
+  .stepper .unit{color:var(--sub);font-size:13px}
+  .budgetline{display:flex;gap:8px;flex-wrap:wrap}
+  .budgetline button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 16px;cursor:pointer;font-family:inherit;font-size:14px;color:var(--ink)}
+  .budgetline button.on{border-color:var(--accent);background:#fff7f3;color:var(--accent);font-weight:600}
+  .row2{display:flex;gap:14px;flex-wrap:wrap}
+  .row2>div{flex:1;min-width:240px}
+
+  /* 底部按钮 */
+  .actions{display:flex;gap:12px;margin-top:24px}
+  .btn{border:0;border-radius:14px;padding:14px 22px;font-size:15px;cursor:pointer;font-family:inherit;transition:transform .2s var(--spring),filter .15s}
+  .btn:active{transform:scale(.97)}
+  .btn.ghost{background:#f1ece2;color:var(--ink)}
+  .btn.primary{background:var(--accent);color:#fff;flex:1;font-weight:600;letter-spacing:1px}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.big{padding:16px 26px;font-size:16px}
+  .btn:disabled{opacity:.55;cursor:wait}
+
+  /* 生成态：占位动画 */
+  .thinking{text-align:center;padding:34px 0 10px}
+  .thinking .orbit{width:52px;height:52px;margin:0 auto 16px;border-radius:50%;border:3px solid #f0e6dd;border-top-color:var(--accent);animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .thinking b{display:block;font-size:17px;margin-bottom:4px}
+  .thinking span{color:var(--sub);font-size:13px}
+
+  /* 结果页 */
+  .result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .result-head h2{font-size:24px;margin:0 0 6px}
+  .metas{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+  .meta{font-size:12px;color:var(--sub);background:#f4f0e8;border-radius:999px;padding:4px 12px}
+  .meta.ok{color:#15803d;background:#e8f5ec}
+  .day{margin:20px 0;background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(31,36,48,.05)}
+  .dayhead{display:flex;justify-content:space-between;align-items:center;padding:16px 22px;background:linear-gradient(90deg,#fdfaf5,#fff)}
+  .dayhead b{font-size:17px}
+  .dayhead .w{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+  .timeline{padding:8px 22px 18px}
+  .titem{display:flex;gap:16px;padding:14px 0;position:relative}
+  .titem+.titem{border-top:1px dashed var(--line)}
+  .ttime{flex:0 0 86px;font-size:12px;color:var(--accent);font-weight:700;padding-top:6px;line-height:1.5}
+  .tbody{flex:1;min-width:0}
+  .sname{font-size:21px;font-weight:700;margin:0 0 2px;line-height:1.25}
+  .sname.ancient{font-family:"LiSu","STLiti","KaiTi","STKaiti",serif;letter-spacing:2px}
+  .sname.fun{background:linear-gradient(90deg,#ff7a59,#ffb020,#33b36b,#2f6bff,#9b5cff);-webkit-background-clip:text;background-clip:text;color:transparent;font-family:"YouYuan","Microsoft YaHei",sans-serif}
+  .sinfo{font-size:13px;color:var(--sub);margin:2px 0 0}
+  .sroute{font-size:12px;color:#0b7a4b;margin-top:6px;display:flex;align-items:center;gap:5px}
+  .sroute.fb{color:#a5680a}
+  .ev{margin:12px 22px 0;padding:10px 14px;background:#fff7e8;border:1px solid #ffe2b0;border-radius:12px;font-size:13px}
   .ev b{color:#a5680a}
-  .spot{padding:14px 18px 6px;position:relative}
-  .spot+.spot{border-top:1px dashed var(--line)}
-  .stime{font-size:12px;color:var(--brand);font-weight:600;letter-spacing:.3px}
-  .sname{font-size:18px;font-weight:700;margin:2px 0 2px}
-  .sname.ancient{font-family:"STKaiti","KaiTi","楷体",serif;letter-spacing:1.5px}
-  .sname.fun{background:linear-gradient(90deg,#ff7a59,#ffb020,#33b36b,#2f6bff,#9b5cff);-webkit-background-clip:text;background-clip:text;color:transparent;font-family:"YouYuan","STYuanti","Microsoft YaHei",sans-serif}
-  .shl{font-size:13px;color:#374151;margin:2px 0}
-  .sinfo{font-size:12px;color:var(--sub);margin-top:3px}
-  .route{font-size:12px;color:#0b7a4b;margin-top:6px}
-  .route.fb{color:#a5680a}
-  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-  .btns button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;font-size:13px;cursor:pointer}
-  .btns button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .btns button:disabled{opacity:.5}
-  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#1f2329;color:#fff;padding:9px 18px;border-radius:999px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+  .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+  .result-actions .btn{flex:1;min-width:140px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#1f2329;color:#fff;padding:10px 20px;border-radius:999px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
   .toast.show{opacity:1;transform:translateX(-50%)}
-  .empty{color:var(--sub);text-align:center;padding:40px 0}
-  .foot{color:var(--sub);font-size:12px;margin-top:16px;line-height:1.8}
+  .empty{color:var(--sub);text-align:center;padding:36px 0}
   .err{color:#c0392b}
+  .foot{color:var(--sub);font-size:12px;margin-top:18px;line-height:1.8}
+  @media (max-width:560px){h1{font-size:24px}.stage{padding:22px 18px}.ttime{flex-basis:70px}.sname{font-size:18px}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>✦ 你好，想去哪儿玩？</h1>
-  <div class="sub">选好偏好和日期，剩下的交给我——用的是真实路线、天气和票价。</div>
-
-  <div class="panel">
-    <div class="chips" id="prefs"></div>
-    <div class="row">
-      <label class="f">城市<input id="city" value="南昌"></label>
-      <label class="f">天数<select id="days"><option value="1">1 天</option><option value="2" selected>2 天</option><option value="3">3 天</option><option value="4">4 天</option></select></label>
-      <label class="f">出发日期<input id="startDate" type="date"></label>
-      <label class="f">出行人数<input id="people" type="number" min="1" max="20" value="2"></label>
-      <label class="f">人均预算（元）<input id="budget" type="number" min="0" step="50" value="300"></label>
-    </div>
-    <div class="row">
-      <label class="f">节奏<select id="style"><option>悠闲</option><option>紧凑</option><option>深度游</option></select></label>
-      <label class="f">交通<select id="transport"><option value="WALKING">步行</option><option value="DRIVING">驾车</option></select></label>
-    </div>
-    <button class="go" id="go">✦ 帮我排行程</button>
+  <div class="topbar">
+    <div class="logo"><span class="dot">✦</span> 智慧文旅 · 南昌</div>
+    <a class="backlink" href="/explore.html">← 回到地图</a>
   </div>
 
-  <div id="out"></div>
-  <div class="foot">说明：路线距离/时长与天气来自高德开放平台，票价与活动来自景区库；出行前请再确认景点开放时间。生成结果已做语义缓存，相同条件下重复查询秒出。</div>
+  <!-- 向导区 -->
+  <div id="wizard">
+    <h1>你好，想去哪儿玩？</h1>
+    <p class="sub">回答三个小问题，我帮你排一份真实的行程。</p>
+    <div class="steps"><i class="s1 on"></i><i class="s2"></i><i class="s3"></i></div>
+    <div id="stageBox"></div>
+  </div>
+
+  <!-- 结果区 -->
+  <div id="resultBox" hidden></div>
+  <div class="foot" id="foot" hidden>说明：路线距离/时长与天气来自高德开放平台，票价与活动来自景区库；出行前请再确认景点开放时间。生成结果已做语义缓存，相同条件下重复查询秒出。</div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
-const PREF = ['历史','美食','亲子','夜游','自然','摄影','研学','休闲','演出','购物'];
 const $ = s => document.querySelector(s);
-const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
-function ym (s) { return s && s.length > 10 ? s.slice(5, 16).replace('T', ' ') : s || ''; }
-function esc (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function fontClass (name) {
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PREF = [['历史','🏛'],['美食','🍜'],['亲子','👨‍👩‍👧'],['夜游','🌙'],['自然','🌿'],['摄影','📷'],['研学','🎓'],['休闲','🛋'],['演出','🎭'],['购物','🛍']];
+const CITIES = [['南昌','滕王阁 · 秋水广场',1],['九江','庐山 · 浔阳楼',0],['赣州','宋城 · 通天岩',0],['上饶','三清山 · 婺源',0]];
+const FONT = name => {
   const n = String(name || '');
   if (/滕王阁|阁|楼|塔|祠|寺|古|纪念馆|博物馆|万寿宫/.test(n)) return 'ancient';
   if (/乐园|水上|游乐园|欢乐|海洋/.test(n)) return 'fun';
   return '';
-}
+};
+const json = (url, opt) => fetch(url, Object.assign({headers:{'Content-Type':'application/json'}}, opt || {})).then(r => r.json());
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); };
 
-// 偏好 chips
-const prefWrap = $('#prefs');
-PREF.forEach(p => {
-  const b = document.createElement('span');
-  b.className = 'chip'; b.textContent = p;
-  b.onclick = () => b.classList.toggle('on');
-  prefWrap.appendChild(b);
-});
-// 默认日期：明天
-(function () {
-  const d = new Date(); d.setDate(d.getDate() + 1);
-  // 演示数据里活动在 2027-01-01 附近；若尚未到 2027 默认列演示日期
-  const def = (new Date() < new Date('2027-01-01T00:00:00+08:00')) ? '2027-01-01' : d.toISOString().slice(0, 10);
-  $('#startDate').value = def;
+// ---------- 向导状态 ----------
+const ans = { city:'南昌', days:2, prefs:[], people:2, budget:300, startDate:'', transport:'WALKING', style:'悠闲' };
+(function init(){
+  // 演示数据里活动在 2027-01-01 附近；还没到这一天时默认列 2027-01-01，否则默认明天
+  ans.startDate = (new Date() < new Date('2027-01-01T00:00:00+08:00')) ? '2027-01-01' : tomorrow();
 })();
+let step = 1;
 
-let currentPlan = null;
-async function plan () {
-  const btn = $('#go'); btn.disabled = true; btn.textContent = '正在想…';
-  const body = {
-    city: $('#city').value.trim() || '南昌',
-    days: parseInt($('#days').value, 10),
-    people: parseInt($('#people').value, 10) || 1,
-    budget: parseInt($('#budget').value, 10) || 0,
-    preference: [...document.querySelectorAll('.chip.on')].map(e => e.textContent),
-    startDate: $('#startDate').value,
-    transport: $('#transport').value,
-    travelStyle: $('#style').value
-  };
-  try {
-    const r = await fetch('/api/v1/ai/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (j.code !== 200) { throw new Error(j.message || '生成失败'); }
-    currentPlan = j.data;
-    render(currentPlan);
-  } catch (e) {
-    $('#out').innerHTML = '<div class="empty err">' + esc(e.message || '生成失败，请稍后再试') + '</div>';
-  } finally {
-    btn.disabled = false; btn.textContent = '✦ 重新排一遍';
+function renderSteps(){
+  document.querySelectorAll('.steps i').forEach((el,i) => el.classList.toggle('on', i < step));
+}
+function go(stepN){
+  step = stepN; renderSteps();
+  const box = $('#stageBox');
+  if (step === 1) {
+    box.innerHTML = `<div class="stage">
+      <p class="steplabel">第 1 步 · 共 3 步</p>
+      <h2 class="q">想去哪座城市？</h2>
+      <p class="qhint">先定城市和玩几天，其余可以随时改。</p>
+      <div class="tiles">${CITIES.map(([c, hint, on]) => `<button class="tile ${c===ans.city?'on':''}" data-city="${c}"><span class="ic">${on?'📍':'🗺'}</span><b>${c}</b><small>${hint}</small></button>`).join('')}</div>
+      <p class="q" style="margin-top:26px;font-size:17px">玩几天？</p>
+      <div class="daysrow">${[1,2,3,4,5].map(d => `<button class="tile ${d===ans.days?'on':''}" data-days="${d}"><b>${d}</b><small>天</small></button>`).join('')}</div>
+      <div class="actions"><button class="btn primary big" id="next1">下一步 · 选兴趣 →</button></div>
+    </div>`;
+    box.querySelectorAll('[data-city]').forEach(b => b.onclick = () => { ans.city = b.dataset.city; box.querySelectorAll('[data-city]').forEach(x => x.classList.toggle('on', x === b)); });
+    box.querySelectorAll('[data-days]').forEach(b => b.onclick = () => { ans.days = +b.dataset.days; box.querySelectorAll('[data-days]').forEach(x => x.classList.toggle('on', x === b)); });
+    $('#next1').onclick = () => go(2);
+  } else if (step === 2) {
+    box.innerHTML = `<div class="stage">
+      <p class="steplabel">第 2 步 · 共 3 步</p>
+      <h2 class="q">这次想要什么感觉？</h2>
+      <p class="qhint">可多选，也可以跳过——我会按最热门的来。</p>
+      <div class="prefs">${PREF.map(([k,em]) => `<button class="pref ${ans.prefs.includes(k)?'on':''}" data-pref="${k}"><span class="em">${em}</span>${k}</button>`).join('')}</div>
+      <div class="actions"><button class="btn ghost big" id="back2">← 上一步</button><button class="btn primary big" id="next2">下一步 · 人数和预算 →</button></div>
+    </div>`;
+    box.querySelectorAll('[data-pref]').forEach(b => b.onclick = () => {
+      const k = b.dataset.pref; const i = ans.prefs.indexOf(k);
+      if (i >= 0) ans.prefs.splice(i,1); else { if (ans.prefs.length >= 5) { toast('最多选 5 个偏好～'); return; } ans.prefs.push(k); }
+      b.classList.toggle('on');
+    });
+    $('#back2').onclick = () => go(1);
+    $('#next2').onclick = () => go(3);
+  } else {
+    box.innerHTML = `<div class="stage">
+      <p class="steplabel">第 3 步 · 共 3 步</p>
+      <h2 class="q">几个人、打算花多少？</h2>
+      <p class="qhint">只是门票参考，花不完也没关系。</p>
+      <div class="row2">
+        <div>
+          <div class="steplabel">出行人数</div>
+          <div class="stepper"><button id="pMinus">−</button><span class="num" id="pNum">${ans.people}</span><span class="unit">人</span><button id="pPlus">+</button></div>
+        </div>
+        <div>
+          <div class="steplabel">出发日期</div>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="date" id="startDate" value="${ans.startDate}" style="font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px"></div>
+        </div>
+      </div>
+      <div class="steplabel">人均预算（含门票 · 元）</div>
+      <div class="stepper"><button id="bMinus">−</button><span class="num" id="bNum">${ans.budget}</span><span class="unit">元 / 人</span><button id="bPlus">+</button></div>
+      <div class="budgetline">${[150,300,500,800,1200].map(v => `<button class="${v===ans.budget?'on':''}" data-budget="${v}">¥${v}</button>`).join('')}</div>
+      <h2 class="q" style="margin-top:26px;font-size:17px">喜欢怎么走？</h2>
+      <div class="budgetline" id="transportLine">${[['WALKING','🚶 步行'],['DRIVING','🚗 驾车']].map(([v,l]) => `<button class="${ans.transport===v?'on':''}" data-transport="${v}">${l}</button>`).join('')}</div>
+      <div class="budgetline" id="styleLine" style="margin-top:10px">${['悠闲','紧凑','深度游'].map(s => `<button class="${ans.style===s?'on':''}" data-style="${s}">${s}</button>`).join('')}</div>
+      <div class="actions"><button class="btn ghost big" id="back3">← 上一步</button><button class="btn primary big" id="planBtn">✦ 帮我排行程</button></div>
+    </div>`;
+    const bind = (id, delta, min, max) => $(id).onclick = () => { ans[id[0]==='p'?'people':'budget'] = Math.max(min, Math.min(max, ans[id[0]==='p'?'people':'budget'] + delta)); $('#pNum') && ($('#pNum').textContent = ans.people); $('#bNum') && ($('#bNum').textContent = ans.budget); };
+    $('#pMinus').onclick = () => { ans.people = Math.max(1, ans.people - 1); $('#pNum').textContent = ans.people; };
+    $('#pPlus').onclick = () => { ans.people = Math.min(20, ans.people + 1); $('#pNum').textContent = ans.people; };
+    $('#bMinus').onclick = () => { ans.budget = Math.max(0, ans.budget - 50); $('#bNum').textContent = ans.budget; };
+    $('#bPlus').onclick = () => { ans.budget = Math.min(5000, ans.budget + 50); $('#bNum').textContent = ans.budget; };
+    box.querySelectorAll('[data-budget]').forEach(b => b.onclick = () => { ans.budget = +b.dataset.budget; $('#bNum').textContent = ans.budget; box.querySelectorAll('[data-budget]').forEach(x => x.classList.toggle('on', x === b)); });
+    $('#startDate').onchange = e => { ans.startDate = e.target.value; };
+    box.querySelectorAll('[data-transport]').forEach(b => b.onclick = () => { ans.transport = b.dataset.transport; box.querySelectorAll('[data-transport]').forEach(x => x.classList.toggle('on', x === b)); });
+    box.querySelectorAll('[data-style]').forEach(b => b.onclick = () => { ans.style = b.dataset.style; box.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b)); });
+    $('#back3').onclick = () => go(2);
+    $('#planBtn').onclick = plan;
   }
 }
-function render (d) {
-  const gen = d.generatedBy || {};
-  const sourceNote = gen.cacheHit ? '语义缓存命中（秒出）' : (gen.routeSource === 'amap' ? '高德实时路线' : '估算路线（高德暂不可用）');
-  let html = '<div class="summary"><b>' + esc(d.summary || '') + '</b><div class="meta">'
-    + '<span class="tag">' + esc(d.city) + '</span><span class="tag">' + esc(d.days) + ' 天</span>'
-    + '<span class="tag">' + esc(d.people || 1) + ' 人</span>'
-    + '<span class="tag">' + esc(d.travelStyle || '') + '</span>'
-    + '<span class="tag">人均门票 ¥' + ((d.budget && d.budget.ticketPerPerson) || 0) + '</span>'
-    + '<span class="tag">' + esc(sourceNote) + '</span>'
-    + (gen.cacheHit ? '<span class="tag">⚡ 缓存</span>' : '')
-    + '</div></div>';
-  (d.dayPlans || []).forEach(day => {
-    html += '<div class="day"><div class="dayhead"><span>第 ' + day.day + ' 天 · ' + esc(String(day.date).slice(5, 10).replace('-', ' / ')) + '</span><span class="w">'
-      + (day.weather ? esc(day.weather.dayWeather) + ' ' + day.weather.dayTemp + '℃ / ' + day.weather.nightTemp + '℃ 风' + esc(day.weather.wind || '') : '暂无天气') + '</span></div>';
-    (day.events || []).forEach(e => {
-      html += '<div class="ev"><b>✦ 当天有活动</b> · ' + esc(e.title) + '（' + esc(e.type || '') + '） ' + esc(ym(e.startTime)) + ' · ' + esc(e.location || '') + (e.priceInfo ? ' · ' + esc(e.priceInfo) : '') + '</div>';
-    });
-    (day.spots || []).forEach(s => {
-      html += '<div class="spot">';
-      html += '<div class="stime">' + esc(s.arriveTime) + ' – ' + esc(s.leaveTime) + '</div>';
-      html += '<div class="sname ' + fontClass(s.name) + '">' + esc(s.name) + '</div>';
-      if (s.highlights) html += '<div class="shl">' + esc(s.highlights) + '</div>';
-      html += '<div class="sinfo">' + esc(s.address || '') + (s.costRef ? ' · ' + esc(s.costRef) : '') + (s.openTime ? ' · ' + esc(s.openTime) : '') + '</div>';
-      const r = s.routeFromPrev;
-      if (r) html += '<div class="route ' + (r.source === 'amap' ? '' : 'fb') + '">↑ ' + esc(r.from) + ' → 这里：' + r.distanceMeters + ' 米 · 约 ' + r.durationMinutes + ' 分钟（' + (r.source === 'amap' ? '高德' : '估算') + '）</div>';
-      html += '</div>';
-    });
-    html += '</div>';
-  });
-  if (d.warnings && d.warnings.length) html += '<div class="empty" style="text-align:left;padding:8px 4px">' + d.warnings.map(esc).join('<br>') + '</div>';
-  html += '<div class="btns"><button class="primary" id="saveBtn">保存并公开（可分享）</button><button id="feedbackBtn">有用 👍 / 点踩 👎</button></div>';
-  $('#out').innerHTML = html;
-  $('#saveBtn').onclick = save;
-  $('#feedbackBtn').onclick = fb;
-}
-async function save () {
+
+// ---------- 生成 ----------
+let currentPlan = null;
+async function plan(){
+  const btn = $('#planBtn'); btn.disabled = true;
+  $('#stageBox').innerHTML = `<div class="stage"><div class="thinking"><div class="orbit"></div><b>正在为你规划行程…</b><span>查高德路线 · 看天气 · 排景点，通常几秒</span></div></div>`;
+  renderSteps();
+  const body = { city: ans.city, days: ans.days, people: ans.people, budget: ans.budget, preference: ans.prefs, startDate: ans.startDate, transport: ans.transport, travelStyle: ans.style };
   try {
-    const r = await fetch('/api/v1/ai/plan/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ city: currentPlan.city, days: currentPlan.days, title: currentPlan.city + ' ' + currentPlan.days + ' 天行程', summary: currentPlan.summary, isPublic: true, plan: currentPlan }) });
-    const j = await r.json();
-    if (j.code === 200) toast('已保存：' + j.data.planNo + '，可在同款路线里被抄'); else toast(j.message || '请先登录再保存');
+    const j = await json('/api/v1/ai/plan', { method:'POST', body: JSON.stringify(body) });
+    if (j.code !== 200) throw new Error(j.message || '生成失败');
+    currentPlan = j.data;
+    showResult(currentPlan);
+  } catch (e) {
+    $('#stageBox').innerHTML = `<div class="stage"><div class="empty err">😥 ${esc(e.message || '生成失败，请稍后再试')}</div><div class="actions"><button class="btn primary big" id="retry">重新排一遍</button></div></div>`;
+    $('#retry').onclick = plan;
+  }
+}
+
+// ---------- 结果 ----------
+function ym(s){ return s && s.length > 10 ? s.slice(5,16).replace('T',' ') : s || ''; }
+function showResult(d){
+  $('#wizard').hidden = true; $('#resultBox').hidden = false; $('#foot').hidden = false;
+  const gen = d.generatedBy || {};
+  const src = gen.cacheHit ? '⚡ 秒出（缓存命中）' : (gen.routeSource === 'amap' ? '高德实时路线' : '估算路线（高德暂不可用）');
+  let html = `<div class="result-head"><div><h2>${esc(d.city)} · ${esc(d.days)} 天行程</h2><div class="sinfo">${esc(d.summary || '')}</div></div></div>
+    <div class="metas"><span class="meta">${esc(d.people || 1)} 人</span><span class="meta">${esc(d.travelStyle || '')}</span><span class="meta">人均门票 ¥${(d.budget && d.budget.ticketPerPerson) || 0}</span><span class="meta ok">${src}</span>${gen.cacheHit ? '<span class="meta ok">缓存</span>' : ''}</div>`;
+  (d.dayPlans || []).forEach(day => {
+    const w = day.weather;
+    html += `<div class="day"><div class="dayhead"><b>第 ${day.day} 天 · ${esc(String(day.date).slice(5,10).replace('-',' / '))}</b><span class="w">${w ? '🌤 ' + esc(w.dayWeather) + ' ' + w.dayTemp + '℃ / ' + w.nightTemp + '℃' : '暂无天气'}</span></div>`;
+    (day.events || []).forEach(e => { html += `<div class="ev"><b>✦ 当天有活动</b> · ${esc(e.title)}（${esc(e.type || '')}） ${esc(ym(e.startTime))} · ${esc(e.location || '')}${e.priceInfo ? ' · ' + esc(e.priceInfo) : ''}</div>`; });
+    html += '<div class="timeline">';
+    (day.spots || []).forEach(s => {
+      const r = s.routeFromPrev;
+      html += `<div class="titem"><div class="ttime">${esc(s.arriveTime)}<br>– ${esc(s.leaveTime)}</div><div class="tbody"><div class="sname ${FONT(s.name)}">${esc(s.name)}</div>`;
+      if (s.highlights) html += `<div class="sinfo">${esc(s.highlights)}</div>`;
+      if (r) html += `<div class="sroute ${r.source === 'amap' ? '' : 'fb'}">↑ ${esc(r.from)} → 这里 ${r.distanceMeters} 米 · ${r.durationMinutes} 分钟（${r.source === 'amap' ? '高德' : '估算'}）</div>`;
+      html += `</div></div>`;
+    });
+    html += '</div></div>';
+  });
+  if (d.warnings && d.warnings.length) html += `<div class="sinfo" style="margin-top:8px">${d.warnings.map(esc).join('<br>')}</div>`;
+  html += `<div class="result-actions"><button class="btn primary" id="saveBtn">保存并公开（可分享）</button><button class="btn ghost" id="fbGood">👍 有用</button><button class="btn ghost" id="fbBad">👎 不好</button><button class="btn ghost" id="againBtn">↺ 重新排</button></div>`;
+  $('#resultBox').innerHTML = html;
+  $('#saveBtn').onclick = save;
+  $('#fbGood').onclick = () => fb(5, '行程很实用');
+  $('#fbBad').onclick = () => fb(1, '还可以再改进');
+  $('#againBtn').onclick = () => { $('#resultBox').hidden = true; $('#wizard').hidden = false; $('#foot').hidden = true; go(1); };
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+async function save(){
+  try {
+    const j = await json('/api/v1/ai/plan/save', { method:'POST', body: JSON.stringify({ city: currentPlan.city, days: currentPlan.days, title: currentPlan.city + ' ' + currentPlan.days + ' 天行程', summary: currentPlan.summary, isPublic: true, plan: currentPlan }) });
+    if (j.code === 200) toast('已保存：' + j.data.planNo + '，可以在同款路线里被抄'); else toast(j.message || '请先登录再保存');
   } catch (e) { toast('保存失败'); }
 }
-async function fb () {
-  try {
-    await fetch('/api/v1/ai/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene: 'PLAN', rating: 1, content: '行程很实用' }) });
-    toast('感谢反馈～');
-  } catch (e) { toast('反馈失败'); }
+async function fb(rating, content){
+  try { await json('/api/v1/ai/feedback', { method:'POST', body: JSON.stringify({ scene:'PLAN', rating, content }) }); toast('感谢反馈～'); } catch (e) { toast('反馈失败'); }
 }
-$('#go').onclick = plan;
+
+go(1);
 </script>
 </body>
 </html>

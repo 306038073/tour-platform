@@ -6,152 +6,109 @@
 <title>智慧文旅 · 南昌一日</title>
 <style>
   /* ============================================================
-     设计原则（2026-12-30 定）：
-     1) 简约、呼吸感：一屏只看一件事，信息按"想看时才出现"分层
-     2) 人文感：标题用景点气质定字体，不追求信息密度
-     3) 没有外网依赖：系统字体 + 内联 SVG 地图，离线/答辩现场可用
-     字体按系统可用字体实现（宋/楷/黑/圆），拿到授权字体后可替换为 @font-face
+     探索页 v2（2026-12-30）：按用户反馈重做
+     1) 地图可拖动平移、滚轮/双指/按钮缩放；点位用屏幕坐标定位，不抖
+     2) 小卡片：消费、开放时间放最前；开放时间不再重复出现在副标题
+     3) 底部标签切换时，点位带"Q 弹"出现效果（逐个小球弹入）
+     4) 景点/美食/住宿/行程都有内容，不再只是占位
      ============================================================ */
   :root{
     --ink:#1f2430; --ink-2:#5b6472; --ink-3:#8b94a3;
     --paper:#f7f4ee; --card:#ffffff; --line:#e8e2d6;
-    --accent:#b5442e;      /* 朱砂 */
-    --accent-2:#2f6f6a;    /* 青 */
-    --gold:#c9952b;
+    --accent:#b5442e; --accent-2:#2f6f6a; --gold:#c9952b;
     --shadow:0 18px 50px rgba(31,36,48,.16), 0 2px 8px rgba(31,36,48,.06);
-    --r:20px;
+    --spring:cubic-bezier(.34,1.56,.64,1);
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
-  body{
-    background:var(--paper); color:var(--ink);
-    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-    -webkit-font-smoothing:antialiased; overflow:hidden;
-  }
+  body{background:var(--paper);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+  header{position:fixed;top:0;left:0;right:0;height:64px;z-index:30;display:flex;align-items:center;justify-content:space-between;padding:0 24px;pointer-events:none}
+  .brand{pointer-events:auto;display:flex;align-items:baseline;gap:10px}
+  .brand b{font-size:20px;letter-spacing:2px}
+  .brand small{color:var(--ink-3);font-size:12px;letter-spacing:1px}
+  .chip{pointer-events:auto;background:rgba(255,255,255,.86);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:12px;color:var(--ink-2);backdrop-filter:blur(8px);box-shadow:0 2px 10px rgba(31,36,48,.06)}
+  .chip b{color:var(--accent)}
 
-  /* 顶部：极简标题，不堆功能 */
-  header{
-    position:fixed; top:0; left:0; right:0; height:64px; z-index:30;
-    display:flex; align-items:center; justify-content:space-between;
-    padding:0 24px; pointer-events:none;
-  }
-  .brand{pointer-events:auto; display:flex; align-items:baseline; gap:10px}
-  .brand b{font-size:20px; letter-spacing:2px}
-  .brand small{color:var(--ink-3); font-size:12px; letter-spacing:1px}
-  .chip{
-    pointer-events:auto; background:rgba(255,255,255,.82); border:1px solid var(--line);
-    border-radius:999px; padding:7px 14px; font-size:12px; color:var(--ink-2);
-    backdrop-filter:blur(8px); box-shadow:0 2px 10px rgba(31,36,48,.06);
-  }
-
-  /* 舞台：地图铺满，作为"画布" */
-  .stage{position:absolute; inset:0}
-  svg.map{width:100%; height:100%; display:block}
-  .river{fill:#dce9e6; opacity:.9}
-  .road{stroke:#e3d9c8; stroke-width:2.2; fill:none; stroke-linecap:round}
+  /* ---- 地图视口：可拖动/缩放（相当于一个简易地图引擎） ---- */
+  .viewport{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none}
+  .viewport.dragging{cursor:grabbing}
+  .world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+  .world svg{display:block;width:1000px;height:700px}
+  .river{fill:#dce9e6;opacity:.9}
+  .road{stroke:#e3d9c8;stroke-width:2.2;fill:none;stroke-linecap:round}
   .block{fill:#efe9dd}
-  .ring{fill:rgba(181,68,46,.10); animation:ring 2.6s ease-out infinite}
-  @keyframes ring{0%{r:6;opacity:.55}100%{r:38;opacity:0}}
-  .pin{cursor:pointer; transition:transform .25s cubic-bezier(.2,.8,.2,1)}
-  .pin:hover{transform:translateY(-3px)}
-  .pin .dot{fill:var(--accent); stroke:#fff; stroke-width:3}
-  .pin .cap{font-size:16px; fill:#fff; pointer-events:none; font-weight:600}
-  .pin-note{font-size:11px; fill:var(--ink-2); opacity:0; transition:opacity .2s}
-  .pin:hover .pin-note{opacity:1}
+  .watermark{font-size:26px;fill:#c9c1b2;font-family:KaiTi,STKaiti,serif;letter-spacing:6px;pointer-events:none}
 
-  /* 底部：一行标签，不要筛选条、不要瀑布流 */
-  .rail{
-    position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:25;
-    display:flex; gap:8px; padding:8px; border-radius:999px;
-    background:rgba(255,255,255,.86); border:1px solid var(--line);
-    box-shadow:0 10px 30px rgba(31,36,48,.12); backdrop-filter:blur(10px);
-  }
-  .rail button{
-    border:0; background:transparent; padding:8px 16px; border-radius:999px;
-    font-size:13px; color:var(--ink-2); cursor:pointer; transition:.2s; font-family:inherit;
-  }
-  .rail button:hover{background:#f1ece2; color:var(--ink)}
-  .rail button.on{background:var(--ink); color:#fff}
+  /* ---- 点位：全部用屏幕坐标（world 内的绝对定位），鼠标移上去只做轻微放大，绝不位移跳变 ---- */
+  .pin{position:absolute;width:0;height:0;transform:translate(-50%,-50%);z-index:5}
+  .pin-inner{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;cursor:pointer;border:3px solid #fff;box-shadow:0 4px 14px rgba(181,68,46,.35);transition:transform .2s var(--spring),background .2s,box-shadow .2s;will-change:transform}
+  .pin-inner:hover{transform:scale(1.18);background:#d95a3e;box-shadow:0 8px 22px rgba(181,68,46,.45)}
+  .pin-inner .cap{pointer-events:none;white-space:nowrap}
+  .pin .ring{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;border:2px solid rgba(181,68,46,.5);animation:ring 2.6s ease-out infinite;pointer-events:none}
+  @keyframes ring{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.3);opacity:0}}
+  .pin .note{position:absolute;left:50%;top:-34px;transform:translateX(-50%);white-space:nowrap;font-size:11px;color:var(--ink-2);background:rgba(255,255,255,.92);padding:2px 8px;border-radius:999px;border:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .2s;font-weight:500}
+  .pin-inner:hover+.note,.pin:hover .note{opacity:1}
+  /* "Q弹"出现：缩放 0 → 1.18 → 1，带弹簧回弹；用 CSS 变量 --i 做错峰 */
+  .pin.pop{animation:pop .62s var(--spring) both;animation-delay:calc(var(--i) * 55ms)}
+  @keyframes pop{0%{transform:scale(0)}60%{transform:scale(1.22)}82%{transform:scale(.94)}100%{transform:scale(1)}}
+  .pin.kind-food .pin-inner{background:#c98a1c;box-shadow:0 4px 14px rgba(201,138,28,.35)}
+  .pin.kind-stay .pin-inner{background:#2f6f6a;box-shadow:0 4px 14px rgba(47,111,106,.35)}
+  .pin.dim{opacity:.35}
+  .pin.dim .ring{display:none}
 
-  /* 景点浮层：平滑跳出的小卡片 */
-  .spot-card{
-    position:fixed; z-index:40; width:min(340px, calc(100vw - 32px));
-    left:0; top:0; opacity:0; transform:translateY(10px) scale(.96);
-    transition:opacity .28s ease, transform .34s cubic-bezier(.2,.9,.25,1.15);
-    pointer-events:none;
-  }
-  .spot-card.show{opacity:1; transform:translateY(0) scale(1); pointer-events:auto}
-  .card-inner{
-    background:var(--card); border-radius:var(--r); overflow:hidden;
-    box-shadow:var(--shadow); border:1px solid rgba(232,226,214,.9);
-  }
-  .card-top{position:relative; padding:18px 20px 14px}
-  .card-top .tag{
-    display:inline-block; font-size:11px; letter-spacing:1px; color:#fff;
-    background:var(--accent); border-radius:6px; padding:2px 8px; margin-bottom:8px;
-  }
-  .spot-title{
-    margin:0; font-size:30px; line-height:1.15; letter-spacing:1px;
-  }
-  /* 按景点气质切换标题字体（用系统已装字体族；可后续换成 @font-face 的自定义字体） */
-  .font-classic{font-family:"KaiTi","STKaiti","Kaiti SC","FangSong","STFangsong",serif; font-weight:700}
-  .font-ancient{font-family:"LiSu","STLiti","FZLiShu","KaiTi","STKaiti",serif; letter-spacing:3px}
-  .font-fun{
-    font-family:"YouYuan","Arial Rounded MT Bold","Comic Sans MS","Microsoft YaHei",cursive;
-    font-weight:800; letter-spacing:1px;
-    background:linear-gradient(90deg,#ff5e62,#ff9966,#ffd05a,#5ec6a2,#5aa9ff,#b06bff);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-    filter:drop-shadow(0 1px 0 rgba(255,255,255,.6));
-  }
-  .font-zoo{
-    font-family:"YouYuan","Comic Sans MS","Arial Rounded MT Bold",cursive; font-weight:800;
-    color:#2f6f3a; letter-spacing:2px;
-    background-image:radial-gradient(circle at 12% 50%, #ffd166 5px, transparent 6px),
-      radial-gradient(circle at 38% 30%, #ff8c69 4px, transparent 5px),
-      radial-gradient(circle at 64% 62%, #9ad1d4 4px, transparent 5px),
-      radial-gradient(circle at 86% 34%, #f6bd60 4px, transparent 5px);
-    background-size:44px 44px; background-repeat:no-repeat;
-  }
-  .sub{margin:6px 0 0; font-size:12px; color:var(--ink-3); letter-spacing:.5px}
-  .card-body{padding:0 20px 16px; max-height:0; overflow:hidden; transition:max-height .4s ease}
-  .spot-card:hover .card-body, .spot-card.expanded .card-body{max-height:340px}
-  .kv{display:flex; gap:10px; padding:8px 0; border-top:1px dashed var(--line); font-size:13px; line-height:1.55}
+  /* ---- 缩放控件 ---- */
+  .zoomctl{position:fixed;right:22px;bottom:96px;z-index:26;display:flex;flex-direction:column;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 8px 22px rgba(31,36,48,.12)}
+  .zoomctl button{width:38px;height:38px;border:0;background:transparent;font-size:18px;color:var(--ink);cursor:pointer;transition:.15s}
+  .zoomctl button:hover{background:#f3efe6}
+  .zoomctl button+button{border-top:1px solid var(--line)}
+  .zoominfo{position:fixed;right:22px;bottom:58px;z-index:26;font-size:11px;color:var(--ink-3);text-align:center;width:38px}
+
+  /* ---- 底部一行标签 ---- */
+  .rail{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:25;display:flex;gap:6px;padding:7px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--line);box-shadow:0 10px 30px rgba(31,36,48,.12);backdrop-filter:blur(10px)}
+  .rail button{border:0;background:transparent;padding:8px 15px;border-radius:999px;font-size:13px;color:var(--ink-2);cursor:pointer;transition:.2s;font-family:inherit;display:flex;align-items:center;gap:5px}
+  .rail button svg{width:15px;height:15px;flex:none}
+  .rail button:hover{background:#f1ece2;color:var(--ink)}
+  .rail button.on{background:var(--ink);color:#fff}
+
+  /* ---- 景点浮层小卡：消费、开放时间在最前 ---- */
+  .spot-card{position:fixed;z-index:40;width:min(340px,calc(100vw - 32px));left:0;top:0;opacity:0;transform:translateY(10px) scale(.92);transition:opacity .24s ease,transform .42s var(--spring);pointer-events:none}
+  .spot-card.show{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+  .card-inner{background:var(--card);border-radius:20px;overflow:hidden;box-shadow:var(--shadow);border:1px solid rgba(232,226,214,.9)}
+  .card-top{position:relative;padding:16px 20px 10px}
+  .card-top .tag{display:inline-block;font-size:11px;letter-spacing:1px;color:#fff;background:var(--accent);border-radius:6px;padding:2px 8px;margin-bottom:6px}
+  .spot-title{margin:0;font-size:30px;line-height:1.15;letter-spacing:1px}
+  .font-classic{font-family:"KaiTi","STKaiti","Kaiti SC","FangSong","STFangsong",serif;font-weight:700}
+  .font-ancient{font-family:"LiSu","STLiti","FZLiShu","KaiTi","STKaiti",serif;letter-spacing:3px}
+  .font-fun{font-family:"YouYuan","Arial Rounded MT Bold","Comic Sans MS","Microsoft YaHei",cursive;font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#ff5e62,#ff9966,#ffd05a,#5ec6a2,#5aa9ff,#b06bff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))}
+  .font-zoo{font-family:"YouYuan","Comic Sans MS","Arial Rounded MT Bold",cursive;font-weight:800;color:#2f6f3a;letter-spacing:2px;background-image:radial-gradient(circle at 12% 50%,#ffd166 5px,transparent 6px),radial-gradient(circle at 38% 30%,#ff8c69 4px,transparent 5px),radial-gradient(circle at 64% 62%,#9ad1d4 4px,transparent 5px),radial-gradient(circle at 86% 34%,#f6bd60 4px,transparent 5px);background-size:44px 44px;background-repeat:no-repeat}
+  .sub{margin:5px 0 0;font-size:12px;color:var(--ink-3);letter-spacing:.5px}
+  .card-body{padding:0 20px 16px}
+  .kv{display:flex;gap:10px;padding:8px 0;border-top:1px dashed var(--line);font-size:13px;line-height:1.55}
   .kv:first-child{border-top:0}
-  .kv .k{flex:0 0 52px; color:var(--ink-3); font-size:12px; padding-top:1px}
+  .kv .k{flex:0 0 48px;color:var(--ink-3);font-size:12px;padding-top:1px}
   .kv .v{color:var(--ink-2)}
-  .view-btn{
-    display:block; width:100%; margin-top:4px; padding:11px; border:0; border-radius:12px;
-    background:var(--ink); color:#fff; font-size:13px; cursor:pointer; font-family:inherit;
-    transition:.2s;
-  }
+  .kv.main .v{color:var(--ink);font-weight:600}
+  .more{margin-top:4px;display:flex;flex-direction:column;gap:0}
+  .more[hidden]{display:none}
+  .toggle-more{border:0;background:transparent;color:var(--accent);font-size:12px;cursor:pointer;padding:4px 0;font-family:inherit}
+  .view-btn{display:block;width:100%;margin-top:6px;padding:11px;border:0;border-radius:12px;background:var(--ink);color:#fff;font-size:13px;cursor:pointer;font-family:inherit;transition:.2s}
   .view-btn:hover{background:var(--accent)}
-  .close-x{
-    position:absolute; right:12px; top:12px; width:28px; height:28px; border-radius:50%;
-    border:0; background:#f3efe6; color:var(--ink-2); cursor:pointer; font-size:14px;
-  }
+  .close-x{position:absolute;right:12px;top:12px;width:28px;height:28px;border-radius:50%;border:0;background:#f3efe6;color:var(--ink-2);cursor:pointer;font-size:14px}
   .close-x:hover{background:#e9e2d4}
 
-  /* 右侧：活动小卡（一行，收在边里） */
-  .events{
-    position:fixed; right:22px; top:84px; z-index:20; width:250px;
-    display:flex; flex-direction:column; gap:8px;
-  }
-  .event{
-    background:rgba(255,255,255,.88); border:1px solid var(--line); border-radius:14px;
-    padding:10px 12px; box-shadow:0 4px 16px rgba(31,36,48,.06); backdrop-filter:blur(8px);
-  }
-  .event b{display:block; font-size:13px; letter-spacing:.3px}
-  .event span{font-size:11px; color:var(--ink-3)}
+  /* ---- 右侧活动卡 ---- */
+  .events{position:fixed;right:22px;top:84px;z-index:20;width:250px;display:flex;flex-direction:column;gap:8px}
+  .event{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 4px 16px rgba(31,36,48,.06);backdrop-filter:blur(8px)}
+  .event b{display:block;font-size:13px;letter-spacing:.3px}
+  .event span{font-size:11px;color:var(--ink-3)}
   .event .fire{color:var(--accent)}
-
-  /* 底部托底的提示 */
-  .hint{position:fixed; left:24px; bottom:26px; z-index:19; font-size:12px; color:var(--ink-3)}
+  .hint{position:fixed;left:24px;bottom:26px;z-index:19;font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
   @media (max-width:720px){
-    .events{display:none}
-    .hint{display:none}
-    .rail{left:12px; right:12px; transform:none; justify-content:space-around; bottom:12px}
-    header{padding:0 14px}
-    .brand b{font-size:17px}
+    .events{display:none}.hint{display:none}
+    .rail{left:12px;right:12px;transform:none;justify-content:space-around;bottom:12px}
+    .rail button{padding:8px 9px;font-size:12px}
+    header{padding:0 14px}.brand b{font-size:17px}
+    .zoomctl{right:12px;bottom:86px}.zoominfo{right:12px;bottom:50px}
   }
 </style>
 </head>
@@ -159,37 +116,39 @@
 
 <header>
   <div class="brand"><b>南昌 · 一日</b><small>EXPLORE NANCHANG</small></div>
-  <div class="chip">点击地图上的景点 ✦</div>
+  <div class="chip" id="hintChip">拖动平移 · 滚轮缩放 · 点击景点 ✦</div>
 </header>
 
-<div class="stage">
-  <!-- 简化底图：赣江 + 主干道 + 街区，纯 SVG 离线绘制，每 100 单位 ≈ 1 公里
-       真实坐标换算：以滕王阁 (115.8812, 28.6813) 为原点，经度 1°≈97.4km，纬度 1°≈110.9km -->
-  <svg class="map" id="map" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" aria-label="南昌景点地图">
-    <rect width="1000" height="700" fill="#f1ede4"/>
-    <!-- 赣江：从西南流向东北 -->
-    <path class="river" d="M -40 520 C 160 510, 260 470, 360 430 C 470 386, 540 360, 640 300 C 760 228, 860 190, 1040 150 L 1040 240 C 880 270, 780 300, 660 380 C 560 448, 500 470, 420 510 C 320 560, 180 590, -40 620 Z"/>
-    <!-- 街区色块（低对比，不抢戏） -->
-    <rect class="block" x="120" y="150" width="150" height="90" rx="14"/>
-    <rect class="block" x="420" y="110" width="170" height="110" rx="14"/>
-    <rect class="block" x="640" y="360" width="160" height="100" rx="14"/>
-    <rect class="block" x="150" y="560" width="130" height="70" rx="14"/>
-    <rect class="block" x="470" y="560" width="150" height="90" rx="14"/>
-    <!-- 主干道 -->
-    <path class="road" d="M 0 360 C 200 350, 380 352, 560 330 C 720 310, 850 280, 1000 250"/>
-    <path class="road" d="M 260 0 C 290 130, 320 240, 350 330 C 380 430, 420 520, 470 700"/>
-    <path class="road" d="M 620 0 C 600 120, 580 220, 570 330 C 560 440, 590 560, 640 700"/>
-    <path class="road" d="M 0 520 C 150 500, 300 505, 430 480 C 560 455, 700 460, 1000 430"/>
-    <!-- 大地标名（很淡，水印感） -->
-    <text x="760" y="470" font-size="26" fill="#c9c1b2" font-family="KaiTi,STKaiti,serif" letter-spacing="6">赣江</text>
-    <g id="pins"></g>
-  </svg>
+<!-- 地图视口：可拖动平移 / 滚轮与按钮缩放；点位浮在 same world 上，屏幕坐标渲染，移动鼠标不抖 -->
+<div class="viewport" id="viewport">
+  <div class="world" id="world">
+    <svg viewBox="0 0 1000 700" aria-label="南昌景点地图">
+      <rect width="1000" height="700" fill="#f1ede4"/>
+      <path class="river" d="M -40 520 C 160 510, 260 470, 360 430 C 470 386, 540 360, 640 300 C 760 228, 860 190, 1040 150 L 1040 240 C 880 270, 780 300, 660 380 C 560 448, 500 470, 420 510 C 320 560, 180 590, -40 620 Z"/>
+      <rect class="block" x="120" y="150" width="150" height="90" rx="14"/>
+      <rect class="block" x="420" y="110" width="170" height="110" rx="14"/>
+      <rect class="block" x="640" y="360" width="160" height="100" rx="14"/>
+      <rect class="block" x="150" y="560" width="130" height="70" rx="14"/>
+      <rect class="block" x="470" y="560" width="150" height="90" rx="14"/>
+      <path class="road" d="M 0 360 C 200 350, 380 352, 560 330 C 720 310, 850 280, 1000 250"/>
+      <path class="road" d="M 260 0 C 290 130, 320 240, 350 330 C 380 430, 420 520, 470 700"/>
+      <path class="road" d="M 620 0 C 600 120, 580 220, 570 330 C 560 440, 590 560, 640 700"/>
+      <path class="road" d="M 0 520 C 150 500, 300 505, 430 480 C 560 455, 700 460, 1000 430"/>
+      <text class="watermark" x="760" y="470">赣江</text>
+    </svg>
+    <div id="pins"></div>
+  </div>
 </div>
 
-<!-- 即将到来的活动（只露关键信息） -->
 <aside class="events" id="events"></aside>
+<div class="hint" id="hint"><span>简约 · 一张图 · 一个景点 · 一眼看完</span></div>
 
-<div class="hint">简约 · 一张图 · 一个景点 · 一眼看完</div>
+<div class="zoomctl" aria-label="地图缩放">
+  <button id="zin" title="放大 (+/-)">+</button>
+  <button id="zout" title="缩小 (+/-)">−</button>
+  <button id="zreset" title="回到全览 (0)">⌂</button>
+</div>
+<div class="zoominfo" id="zoominfo">100%</div>
 
 <!-- 景点浮层 -->
 <div class="spot-card" id="spotCard" role="dialog" aria-label="景点信息">
@@ -201,31 +160,29 @@
       <p class="sub" id="spSub">南昌 · 东湖区</p>
     </div>
     <div class="card-body">
+      <!-- 消费、开放时间放最前（用户要求） -->
+      <div class="kv main"><div class="k">消费</div><div class="v" id="spCost"></div></div>
+      <div class="kv main"><div class="k">开放</div><div class="v" id="spOpen"></div></div>
       <div class="kv"><div class="k">看点</div><div class="v" id="spHi"></div></div>
-      <div class="kv"><div class="k">历史</div><div class="v" id="spHis"></div></div>
-      <div class="kv"><div class="k">消费</div><div class="v" id="spCost"></div></div>
-      <div class="kv"><div class="k">开放</div><div class="v" id="spOpen"></div></div>
+      <div class="more" id="spMore" hidden>
+        <div class="kv"><div class="k">历史</div><div class="v" id="spHis"></div></div>
+        <div class="kv"><div class="k">地址</div><div class="v" id="spAddr"></div></div>
+      </div>
+      <button class="toggle-more" id="toggleMore">展开更多 ▾</button>
       <button class="view-btn" id="viewBtn">进入景点详情 →</button>
     </div>
   </div>
 </div>
 
-<!-- 底部模块入口：先占位，后续 M7 接真页面 -->
+<!-- 底部模块入口：真实切换点位（景点/美食/住宿/行程） -->
 <nav class="rail" aria-label="模块入口">
-  <button class="on" data-k="map">地图</button>
-  <button data-k="spot">景点</button>
-  <button data-k="food">美食</button>
-  <button data-k="stay">住宿</button>
-  <button data-k="plan">行程</button>
+  <button class="on" data-k="spot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>景点</button>
+  <button data-k="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M6 12v9M16 3c-1.7 1.2-2.5 3.2-2.5 5.5 0 1.7.8 2.8 2.5 3v9.5"/></svg>美食</button>
+  <button data-k="stay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20V6m0 9h18v5M7 10h10a4 4 0 0 1 4 4H3"/><circle cx="7" cy="13" r="1.5"/></svg>住宿</button>
+  <button data-k="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M17 15l3 3-3 3"/></svg>行程</button>
 </nav>
 
 <script>
-/* ============================================================
-   数据来源（全部走网关公开只读接口，无需登录）：
-   GET /api/v1/resource/scenic | /spot?scenicId= | /event?upcoming=1
-   GET /api/v1/resource/food/shop | /api/v1/lodging/homestay
-   页面渲染：景点 → 地图打点；点击 → 浮层小窗（按类型/关键词决定标题字体家族）
-   ============================================================ */
 const API = {
   scenic: '/api/v1/resource/scenic',
   spots: id => `/api/v1/resource/spot?scenicId=${id}`,
@@ -233,29 +190,73 @@ const API = {
   foods: '/api/v1/resource/food/shop',
   stays: '/api/v1/lodging/homestay'
 };
-// 坐标换算：以滕王阁为原点，1 经度度≈97.4km、1 纬度度≈110.9km；SVG 1px≈10m（100单位≈1km）
 const ORIGIN = { lng: 115.8812, lat: 28.6813 }, CX = 500, CY = 350, KM_PER_X = 10;
-function project(lng, lat){
-  const kmx = (lng - ORIGIN.lng) * 97.4, kmy = (ORIGIN.lat - lat) * 110.9;
-  return [CX + kmx * KM_PER_X, CY + kmy * KM_PER_X];
-}
-// 标题字体家族：按景点气质/关键词选，可在 admin 里让运营指定（extJson.titleFont）
-function styleOf(spot){
-  let f = null;
-  try { f = JSON.parse(spot.extJson || '{}').titleFont } catch(e){}
-  const n = spot.name || '';
-  if (f) return 'font-' + f;
-  if (/阁|楼|殿|寺|塔|宫|祠|故居|书院|碑/.test(n)) return 'font-ancient';
-  if (/乐园|欢乐|电影|乐园|水上|游乐园|嘉年华/.test(n)) return 'font-fun';
-  if (/动物园|植物园|海洋馆|湿地|鸟|动物园/.test(n)) return 'font-zoo';
-  return 'font-classic';
-}
+function project(lng, lat){ const kmx = (lng - ORIGIN.lng) * 97.4, kmy = (ORIGIN.lat - lat) * 110.9; return [CX + kmx * KM_PER_X, CY + kmy * KM_PER_X]; }
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const TYPE_TAG = t => ({'烟花秀':'烟花秀','演出':'演出','节庆':'节庆','展览':'展览','亲子':'亲子','演唱会':'演唱会'}[t] || '活动');
 
 let cache = { scenic:null, spots:[], events:[], foods:[], stays:[] };
+let kind = 'spot';           // 当前点位类别
+let selected = null;         // 当前选中的点位 key
 
-function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) }
+/* ---------- 视口：平移 + 缩放（拖拽/滚轮/双指/按钮；0 键全览） ---------- */
+const viewport = document.getElementById('viewport'), world = document.getElementById('world');
+const view = { x: 0, y: 0, s: 1 };
+function fitView(){
+  const W = window.innerWidth, H = window.innerHeight;
+  const s = Math.min(W / 1000, H / 700);
+  view.s = s; view.x = (W - 1000 * s) / 2; view.y = (H - 700 * s) / 2;
+  applyView();
+}
+function applyView(){
+  view.s = Math.max(0.45, Math.min(4.5, view.s));
+  world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
+  document.getElementById('zoominfo').textContent = Math.round(view.s / (Math.min(window.innerWidth/1000, window.innerHeight/700)) * 100) + '%';
+  if (typeof repositionCard === 'function') repositionCard();
+}
+function zoomAt(cx, cy, factor){
+  const before = view.s;
+  let after = Math.max(0.45, Math.min(4.5, before * factor));
+  const k = after / before;
+  // 以屏幕上 (cx,cy) 为不动点
+  view.x = cx - (cx - view.x) * k; view.y = cy - (cy - view.y) * k; view.s = after;
+  applyView();
+}
+viewport.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.14 : 1/1.14); }, { passive:false });
+let drag = null;
+viewport.addEventListener('pointerdown', e => {
+  if (e.target.closest('.pin-inner')) return;       // 点球不拖地图，交给点击
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+  viewport.classList.add('dragging');
+  viewport.setPointerCapture(e.pointerId);
+});
+viewport.addEventListener('pointermove', e => { if (!drag) return; view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; applyView(); });
+const endDrag = () => { drag = null; viewport.classList.remove('dragging'); };
+viewport.addEventListener('pointerup', endDrag); viewport.addEventListener('pointercancel', endDrag);
+// 双指缩放（触屏）
+let pinch = null;
+viewport.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = { d: dist(e.touches), s: view.s }; }, { passive:true });
+viewport.addEventListener('touchmove', e => {
+  if (pinch && e.touches.length === 2) {
+    const r = dist(e.touches) / pinch.d; const m = mid(e.touches);
+    zoomAt(m.x, m.y, (pinch.s * r) / view.s);
+  }
+}, { passive:true });
+viewport.addEventListener('touchend', () => { pinch = null; });
+function dist(t){ return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+function mid(t){ return { x:(t[0].clientX + t[1].clientX)/2, y:(t[0].clientY + t[1].clientY)/2 }; }
+document.getElementById('zin').onclick = () => zoomAt(window.innerWidth/2, window.innerHeight/2, 1.25);
+document.getElementById('zout').onclick = () => zoomAt(window.innerWidth/2, window.innerHeight/2, 1/1.25);
+document.getElementById('zreset').onclick = () => fitView();
+window.addEventListener('resize', () => { fitView(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeSpot();
+  if (e.key === '+' || e.key === '=') zoomAt(window.innerWidth/2, window.innerHeight/2, 1.2);
+  if (e.key === '-') zoomAt(window.innerWidth/2, window.innerHeight/2, 1/1.2);
+  if (e.key === '0') fitView();
+});
 
+/* ---------- 数据 ---------- */
 async function load(){
   try {
     const [scenic, events, foods, stays] = await Promise.all([
@@ -267,83 +268,195 @@ async function load(){
     cache.scenic = (scenic||[])[0] || null;
     cache.events = events || []; cache.foods = foods || []; cache.stays = stays || [];
     if (cache.scenic) {
-      const spots = await fetch(API.spots(cache.scenic.id)).then(r=>r.json()).then(j=>j.data||[]);
+      const spots = await fetch(API.spots(cache.scenic.id)).then(r=>r.json()).then(j=>j.data||[]).catch(()=>[]);
       cache.spots = spots;
     }
-    renderPins(); renderEvents();
+    renderPins(); renderEvents(); fitView();
   } catch (e) {
-    document.querySelector('.chip').textContent = '数据加载失败：请确认后端已启动';
+    document.getElementById('hintChip').textContent = '数据加载失败：请确认后端已启动';
     console.error(e);
   }
 }
 
+/* ---------- 点位渲染（屏幕坐标，世界坐标系内） ---------- */
+function styleOf(name){
+  const n = name || '';
+  if (/阁|楼|殿|寺|塔|宫|祠|故居|书院|碑|纪念馆|博物馆|遗址/.test(n)) return 'font-ancient';
+  if (/乐园|欢乐|水上|嘉年华|电影/.test(n)) return 'font-fun';
+  if (/动物园|植物园|海洋馆|湿地/.test(n)) return 'font-zoo';
+  return 'font-classic';
+}
+function itemsOf(k){
+  if (k === 'spot') return (cache.spots||[]).map(s => ({ targetType:'SPOT', targetId:s.id, name:s.name, lng:s.lng, lat:s.lat, raw:s, icon:(s.name||'景').replace(/景区|公园|纪念馆|博物馆|广场|水上乐园/g,'').slice(0,1) || '景' }));
+  if (k === 'food') return (cache.foods||[]).map(s => ({ targetType:'FOOD', targetId:s.id, name:s.name, lng:s.lng, lat:s.lat, raw:s, icon:'食' }));
+  if (k === 'stay') return (cache.stays||[]).map(s => ({ targetType:'STAY', targetId:s.id, name:s.name, lng:s.lng, lat:s.lat, raw:s, icon:'宿' }));
+  return [];
+}
 function renderPins(){
   const g = document.getElementById('pins');
   g.innerHTML = '';
-  cache.spots.forEach((sp, i) => {
-    const [x, y] = project(sp.lng || ORIGIN.lng, sp.lat || ORIGIN.lat);
-    const wrap = document.createElementNS('http://www.w3.org/2000/svg','g');
-    wrap.setAttribute('class','pin'); wrap.setAttribute('transform',`translate(${x},${y})`);
-    wrap.innerHTML = `<circle class="ring" cx="0" cy="0" r="6"/><circle class="dot" cx="0" cy="26" r="19"/><text class="cap" x="0" y="33" text-anchor="middle">${esc((sp.name||'景').replace(/景区|公园/g,'').slice(0,2))}</text><text class="pin-note" x="0" y="-8" text-anchor="middle">${esc(sp.name||'')}</text>`;
-    wrap.addEventListener('click', ev => { ev.stopPropagation(); openSpot(sp, x, y); });
-    g.appendChild(wrap);
+  document.querySelectorAll('.pin').forEach(n => n.remove());
+  const list = itemsOf(kind);
+  list.forEach((it, i) => {
+    // 没有坐标的点位：按序号在原点周围散开（避免全部叠在一起）
+    const hasGeo = it.lng != null && it.lat != null;
+    const lng = hasGeo ? it.lng : ORIGIN.lng + 0.006 * Math.cos(i * 1.7 + 0.6);
+    const lat = hasGeo ? it.lat : ORIGIN.lat + 0.005 * Math.sin(i * 1.7 + 0.6);
+    const [wx, wy] = project(lng, lat);
+    const el = document.createElement('div');
+    // 用世界坐标系里的像素坐标（world 的 1000x700 即 SVG 坐标系）
+    el.className = 'pin kind-' + kind + ' pop';
+    el.style.left = wx + 'px'; el.style.top = wy + 'px';
+    el.style.setProperty('--i', i);
+    el.dataset.key = it.targetType + ':' + it.targetId;
+    el.innerHTML = `<div class="ring"></div><div class="pin-inner"><span class="cap">${esc(it.icon)}</span></div><div class="note">${esc(it.name)}</div>`;
+    el.addEventListener('click', ev => { ev.stopPropagation(); selectPoint(it, el); });
+    g.appendChild(el);
+    if (selected === it.targetType + ':' + it.targetId) el.classList.add('sel');
   });
-  // 没点位时给一个提示
-  if (!cache.spots.length) {
-    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
-    t.setAttribute('x', 500); t.setAttribute('y', 350); t.setAttribute('text-anchor','middle');
-    t.setAttribute('fill', '#8b94a3'); t.setAttribute('font-size', 16); t.textContent = '这个景区还没有可展示的景点';
-    g.appendChild(t);
+  // 逐个小球弹入：先 scale(0)，下一帧移除再触发 pop
+  if (!list.length) {
+    g.innerHTML = `<div style="position:absolute;left:500px;top:350px;transform:translate(-50%,-50%);color:#8b94a3;font-size:16px">这里还没有可展示的点位</div>`;
   }
 }
 
 function renderEvents(){
-  const box = document.getElementById('events');
-  box.innerHTML = '';
+  const box = document.getElementById('events'); box.innerHTML = '';
+  if (!document.getElementById('events')) return;
   cache.events.slice(0, 3).forEach(e => {
     const d = e.startTime ? new Date(e.startTime) : null;
     const day = d ? `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : '';
-    const el = document.createElement('div');
-    el.className = 'event';
+    const el = document.createElement('div'); el.className = 'event';
     el.innerHTML = `<b><span class="fire">✦</span> ${esc(TYPE_TAG(e.type))} · ${esc(e.title)}</b><span>${esc(day)} ${esc(e.location||'')}${e.priceInfo?' · '+esc(e.priceInfo):''}</span>`;
     box.appendChild(el);
   });
 }
 
-let currentCard = null;
-function openSpot(sp, x, y){
-  const card = document.getElementById('spotCard');
-  document.getElementById('spType').textContent = ({'景点':'景点','历史建筑':'历史建筑'}[sp.type] || '景点');
-  const name = document.getElementById('spName');
-  name.textContent = (sp.name || '景点').replace(/主阁|景区$/,'') || sp.name;
-  name.className = 'spot-title ' + styleOf(sp);
-  document.getElementById('spSub').textContent = [cache.scenic?.city || '南昌', cache.scenic?.district || '', sp.openTime ? '开园 ' + sp.openTime : ''].filter(Boolean).join(' · ');
-  document.getElementById('spHi').textContent = sp.highlights || '—';
-  document.getElementById('spHis').textContent = sp.history || '—';
-  document.getElementById('spCost').textContent = sp.costRef || '—';
-  document.getElementById('spOpen').textContent = sp.openTime || '—';
-  document.getElementById('viewBtn').onclick = () => alert('景点详情页在 M7 前端阶段实现，先看浮层信息 ✦');
-  // 定位：点在右半屏就放左边，避免出界
-  const cw = Math.min(340, window.innerWidth - 32), ch = card.offsetHeight || 230;
-  let left = x + 26, top = y - 40;
-  if (left + cw > window.innerWidth - 16) left = x - cw - 26;
-  if (left < 16) left = 16;
-  if (top + ch > window.innerHeight - 90) top = window.innerHeight - 90 - ch;
-  if (top < 72) top = 72;
-  card.style.left = left + 'px'; card.style.top = top + 'px';
-  card.classList.add('show');
-  currentCard = sp.id;
+/* ---------- 小卡片：屏幕坐标 = 世界坐标 → 屏幕（读实际渲染矩阵） ---------- */
+function screenOf(wx, wy){
+  const r = world.getBoundingClientRect();
+  return { x: r.left + wx * view.s / (world.offsetWidth/1000 || 1) * 0 + 0, y: 0 }; // 占位（下面直接用 rect）
 }
-function closeSpot(){ document.getElementById('spotCard').classList.remove('show'); currentCard = null; }
-document.getElementById('closeX').onclick = closeSpot;
-document.getElementById('map').addEventListener('click', ev => { if (!ev.target.closest('.pin')) closeSpot(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSpot(); });
+function worldToScreen(wx, wy){
+  const m = world.getBoundingClientRect(); // left/top 已含平移，宽高已含缩放
+  return { x: m.left + wx * (m.width / 1000), y: m.top + wy * (m.height / 700) };
+}
+// 拖动/缩放时，若卡片开着则跟随点位再定位（避免卡片和点错位）
+function repositionCard(){
+  if (!currentKey) return;
+  const list = itemsOf(kind); const it = list.find(i => (i.targetType + ':' + i.targetId) === currentKey);
+  if (it) placeCardFor(it);
+}
 
-// 底部标签：目前只高亮，页面在 M7 实现（保持"简约第一屏"不造假）
+/** 统一信息卡：按点位类型填充 */
+function fillCard(it){
+  const card = document.getElementById('spotCard');
+  const raw = it.raw || {};
+  const nameEl = document.getElementById('spName');
+  const costEl = document.getElementById('spCost'), openEl = document.getElementById('spOpen'), hiEl = document.getElementById('spHi'),
+        hisEl = document.getElementById('spHis'), addrEl = document.getElementById('spAddr'), subEl = document.getElementById('spSub'),
+        typeEl = document.getElementById('spType'), moreEl = document.getElementById('spMore');
+  moreEl.hidden = true; document.getElementById('toggleMore').textContent = '展开更多 ▾';
+  document.getElementById('spType').style.background = kind === 'food' ? '#c98a1c' : kind === 'stay' ? '#2f6f6a' : 'var(--accent)';
+  if (kind === 'spot') {
+    typeEl.textContent = raw.type || '景点';
+    nameEl.textContent = (raw.name || '景点').replace(/主阁|景区$/,'') || raw.name;
+    nameEl.className = 'spot-title ' + styleOf(raw.name);
+    subEl.textContent = [cache.scenic?.city || '南昌', cache.scenic?.district || ''].filter(Boolean).join(' · ');
+    costEl.textContent = raw.costRef || '—';
+    openEl.textContent = raw.openTime || '—';
+    hiEl.textContent = raw.highlights || '—';
+    hisEl.textContent = raw.history || '—';
+    addrEl.textContent = [raw.address || cache.scenic?.address || '', raw.suggestDuration ? '建议 ' + raw.suggestDuration : ''].filter(Boolean).join(' · ') || '—';
+    document.getElementById('viewBtn').textContent = '进入景点详情 →';
+    document.getElementById('viewBtn').onclick = () => { window.location.href = '/explore.html#' + raw.id; };
+  } else if (kind === 'food') {
+    typeEl.textContent = raw.category || '美食店';
+    nameEl.textContent = raw.name || '美食';
+    nameEl.className = 'spot-title font-classic';
+    subEl.textContent = [cache.scenic?.city || '南昌', raw.address || ''].filter(Boolean).join(' · ');
+    costEl.textContent = raw.avgPrice ? '人均 ¥' + raw.avgPrice : '—';
+    openEl.textContent = raw.openTime || '营业中';
+    hiEl.textContent = raw.signature || raw.intro || '—';
+    hisEl.textContent = raw.intro || '—';
+    addrEl.textContent = raw.address || '—';
+    document.getElementById('viewBtn').textContent = '去这里吃 →';
+    document.getElementById('viewBtn').onclick = () => alert('美食详情页在 M7 实现，先看看周围有什么好吃的 ✦');
+  } else {
+    typeEl.textContent = raw.type === 'HOTEL' ? '酒店' : '民宿';
+    nameEl.textContent = raw.name || '住宿';
+    nameEl.className = 'spot-title font-classic';
+    subEl.textContent = [cache.scenic?.city || '南昌', raw.district || raw.address || ''].filter(Boolean).join(' · ');
+    costEl.textContent = raw.minPrice ? '¥' + raw.minPrice + ' 起' : (raw.priceDesc || '—');
+    openEl.textContent = raw.checkInTime ? '入住 ' + raw.checkInTime + (raw.checkOutTime ? ' · 退房 ' + raw.checkOutTime : '') : '24h 可订';
+    hiEl.textContent = raw.tags || raw.intro || '—';
+    hisEl.textContent = raw.intro || '—';
+    addrEl.textContent = raw.address || '—';
+    document.getElementById('viewBtn').textContent = '查看房型 →';
+    document.getElementById('viewBtn').onclick = () => alert('住宿详情页在 M7 实现，先看看这里的性价比 ✦');
+  }
+  return raw;
+}
+
+let currentKey = null;
+function selectPoint(it, el){
+  currentKey = it.targetType + ':' + it.targetId;
+  selected = currentKey;
+  document.querySelectorAll('.pin').forEach(p => p.classList.toggle('sel', p.dataset.key === currentKey));
+  fillCard(it);
+  // 位置：按点位的世界坐标 → 屏幕坐标
+  placeCardFor(it);
+  card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
+}
+function coordsOf(it, i){
+  if (it.lng != null && it.lat != null) return [it.lng, it.lat];
+  return [ORIGIN.lng + 0.006 * Math.cos(i * 1.7 + 0.6), ORIGIN.lat + 0.005 * Math.sin(i * 1.7 + 0.6)];
+}
+function placeCardFor(it){
+  const list = itemsOf(kind); const idx = Math.max(0, list.findIndex(x => (x.targetType+':'+x.targetId) === (it.targetType+':'+it.targetId)));
+  const [lng, lat] = coordsOf(it, idx);
+  const [wx, wy] = project(lng, lat);
+  const pos = worldToScreen(wx, wy);
+  const card = document.getElementById('spotCard');
+  const cw = Math.min(340, window.innerWidth - 32), ch = Math.min(340, card.offsetHeight || 250);
+  let left = pos.x + 26, top = pos.y - 30;
+  if (left + cw > window.innerWidth - 16) left = pos.x - cw - 26;
+  if (left < 16) left = 16;
+  if (top + ch > window.innerHeight - 80) top = window.innerHeight - 80 - ch;
+  if (top < 70) top = 70;
+  card.style.left = left + 'px'; card.style.top = top + 'px';
+}
+function openSpot(sp, x, y){ // 兼容旧调用：按景点对象打开
+  const it = itemsOf('spot').find(i => i.targetId === sp.id) || { targetType:'SPOT', targetId:sp.id, name:sp.name, lng:sp.lng, lat:sp.lat, raw:sp, icon:'景' };
+  selectPoint(it, null);
+}
+function closeSpot(){ document.getElementById('spotCard').classList.remove('show'); currentKey = null; }
+document.getElementById('closeX').onclick = closeSpot;
+viewport.addEventListener('click', e => { if (!e.target.closest('.pin')) closeSpot(); });
+document.getElementById('toggleMore').onclick = () => {
+  const more = document.getElementById('spMore');
+  more.hidden = !more.hidden;
+  document.getElementById('toggleMore').textContent = more.hidden ? '展开更多 ▾' : '收起 ▴';
+};
+
+/* ---------- 底部标签：真实切换点位，带 Q 弹 ---------- */
 document.querySelectorAll('.rail button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.rail button').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
-  document.querySelector('.chip').textContent = b.dataset.k === 'map' ? '点击地图上的景点 ✦' : `${b.textContent}正在建设中 · 先看地图吧`;
+  kind = b.dataset.k;
+  closeSpot(); selected = null;
+  if (kind === 'plan') {
+    document.getElementById('hintChip').innerHTML = '想去哪儿玩？<b>点这里 →</b> 帮你排行程';
+    document.getElementById('hintChip').style.cursor = 'pointer';
+    document.getElementById('hintChip').onclick = () => location.href = '/trip.html';
+    renderPins();
+    return;
+  }
+  document.getElementById('hintChip').style.cursor = '';
+  document.getElementById('hintChip').onclick = null;
+  document.getElementById('hintChip').textContent = kind === 'spot' ? '拖动平移 · 滚轮缩放 · 点击景点 ✦'
+    : kind === 'food' ? '看看附近有什么好吃的 ✦' : '住哪儿舒服？看看附近住宿 ✦';
+  renderPins();
 });
 
 load();
