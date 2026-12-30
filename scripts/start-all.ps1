@@ -3,6 +3,18 @@
 # 前置：已用 JDK 17 打包（mvn -DskipTests package）。若 jar 不存在，本脚本会先执行 mvn 打包。
 $root = Split-Path -Parent $PSScriptRoot
 $javaHome = 'C:\Users\wzc\Tools\JDK\jdk-17.0.21.1+2'; $java = (Join-Path $javaHome 'bin\javaw.exe'); if (-not (Test-Path $java)) { $java = (Get-Command javaw -ErrorAction SilentlyContinue).Source }
+# 0) 把"用户级环境变量"导入当前进程：Start-Process 只继承当前进程环境，
+#    而新开的 PowerShell 不会自动加载 User 级变量（AMAP_KEY / WX_APP_ID / WX_APP_SECRET / QWEN_* 都在用户级），
+#    不导入会导致 AI 拿不到高德 Key、微信登录拿不到凭证。
+foreach ($scope in @('User','Machine')) {
+  $vars = [Environment]::GetEnvironmentVariables($scope)
+  foreach ($k in $vars.Keys) {
+    if (-not [Environment]::GetEnvironmentVariable($k, 'Process')) {
+      [Environment]::SetEnvironmentVariable($k, [string]$vars[$k], 'Process')
+    }
+  }
+}
+
 
 # 1) 先确保 Nacos 就绪（NACOS_ADDR 默认 127.0.0.1:18848）
 $nacosAddr = if ($env:NACOS_ADDR) { $env:NACOS_ADDR } else { '127.0.0.1:18848' }

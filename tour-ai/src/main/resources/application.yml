@@ -4,6 +4,25 @@ spring:
     name: tour-ai
   profiles:
     active: dev
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/tour_ai?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:tour}
+    password: ${MYSQL_PASSWORD:Tour@2026}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 1500ms
+  main:
+    allow-bean-definition-overriding: true
   cloud:
     # Nacos 注册中心 + 配置中心（部署时改环境变量或用 Nacos 控制台配置）
     nacos:
@@ -29,11 +48,34 @@ management:
     health:
       show-details: always
 
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
 logging:
   level:
-    com.tourism: debug
+    com.tourism: info
 
 # Sentinel 默认不在启动时强依赖 Dashboard，联调时再开启
 feign:
   sentinel:
     enabled: true
+
+# ============ AI 网关三件套（语义缓存 / 级联路由 / 版本失效评测）配置 ============
+ai:
+  amap-key: ${AMAP_KEY:}
+  cache-ttl-seconds: ${AI_CACHE_TTL_SECONDS:1800}
+  llm-mode: ${AI_LLM_MODE:local}
+  llm-base-url: ${AI_LLM_BASE_URL:https://api.deepseek.com}
+  llm-api-key: ${AI_LLM_API_KEY:}
+  llm-model: ${AI_LLM_MODEL:deepseek-chat}
+  llm-timeout-ms: ${AI_LLM_TIMEOUT_MS:15000}
+  llm-fail-threshold: 3
+  llm-cooldown-seconds: 60
+  tts-mode: ${AI_TTS_MODE:browser}
+  internal-token: ${TOUR_INTERNAL_TOKEN:tour-internal-dev-2026}
