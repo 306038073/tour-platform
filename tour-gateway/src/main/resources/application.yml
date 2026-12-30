@@ -3,6 +3,11 @@ spring:
     name: tour-gateway
   profiles:
     active: dev
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 1500ms
   cloud:
     nacos:
       server-addr: ${NACOS_ADDR:127.0.0.1:18848}

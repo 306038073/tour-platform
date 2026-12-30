@@ -4,6 +4,11 @@ spring:
     name: tour-user
   profiles:
     active: dev
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 1500ms
   cloud:
     # Nacos 注册中心 + 配置中心（部署时改环境变量或用 Nacos 控制台配置）
     nacos:
@@ -65,6 +70,11 @@ tour:
     secret: ${TOUR_JWT_SECRET:tour-platform-dev-secret-change-me-2026-please}
     issuer: ${TOUR_JWT_ISSUER:tour-platform}
     expire-seconds: ${TOUR_JWT_EXPIRE_SECONDS:604800}
+  # 微信小程序登录：AppID/AppSecret 只从环境变量读，不写进仓库；mock=true 时不调微信（本地联调用）
+  wx:
+    app-id: ${WX_APP_ID:}
+    app-secret: ${WX_APP_SECRET:}
+    mock: ${WX_MOCK:true}
   # 会员等级阈值（累计积分；依次是 1/2/3/4 级门槛）——ADR-009 可配置，改这里不用改代码
   member:
     thresholds: ${TOUR_MEMBER_THRESHOLDS:0,1000,5000,20000}

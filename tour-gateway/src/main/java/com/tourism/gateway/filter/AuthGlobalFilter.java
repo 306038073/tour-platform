@@ -6,6 +6,8 @@ import io.jsonwebtoken.Claims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -59,6 +61,10 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     @Value("${gateway.auth.whitelist.resource:true}")
     private boolean resourceReadPublic;
 
+    /** 登出/改密后 token 的 jti 黑名单（Redis key = tour:jwt:black:{jti}）。Redis 不可用时降级放行（只记日志），不拖垮网关 */
+    @Autowired(required = false)
+    private StringRedisTemplate redisTemplate;
+
     public AuthGlobalFilter(JwtProperties jwtProperties) {
         this.jwtProperties = jwtProperties;
     }
@@ -93,6 +99,10 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         if (userId == null || role == null) {
             return reject(exchange, HttpStatus.UNAUTHORIZED, 401, "登录凭证无效");
         }
+        // 2.5) 登出/改密拉黑检查（jti）
+        if (isBlacklisted(claims.getId())) {
+            return reject(exchange, HttpStatus.UNAUTHORIZED, 401, "登录已失效，请重新登录");
+        }
 
         // 3) 管理端接口必须是 ADMIN
         if (isAdminPath(path) && !JwtUtil.ROLE_ADMIN.equals(role)) {
@@ -118,6 +128,18 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
                 h.set(HEADER_USER_TYPE, type == null ? "" : type);
             }
         }).build();
+    }
+
+    private boolean isBlacklisted(String jti) {
+        if (jti == null || jti.isBlank() || redisTemplate == null) {
+            return false;
+        }
+        try {
+            return Boolean.TRUE.equals(redisTemplate.hasKey("tour:jwt:black:" + jti));
+        } catch (Exception e) {
+            log.warn("校验 token 黑名单失败（Redis 不可用？），本次按未拉黑处理: {}", e.getMessage());
+            return false;
+        }
     }
 
     private static boolean isAdminPath(String path) {
@@ -146,8 +168,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             return false;
         }
         // 公开只读查询（游客可看）
-        if (resourceReadPublic && (path.matches("^/api/v1/resource/[^/]+(/\\d+)?$")
-                || path.matches("^/api/v1/resource/(ticket|stock|scenic|spot).*"))) {
+        if (resourceReadPublic && (path.matches("^/api/v1/resource/(scenic|spot|event|ticket|stock|food)(/[^/]+)*$"))) {
             return true;
         }
         return path.matches("^/api/v1/lodging/(homestay|room|calendar).*")

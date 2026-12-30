@@ -7,7 +7,7 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 /**
  * resource 服务启动类。
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.tourism.resource", "com.tourism.common"})
 @EnableDiscoveryClient
 public class ResourceApplication {
 

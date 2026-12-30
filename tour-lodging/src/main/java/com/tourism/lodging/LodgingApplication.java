@@ -7,7 +7,7 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 /**
  * lodging 服务启动类。
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.tourism.lodging", "com.tourism.common"})
 @EnableDiscoveryClient
 public class LodgingApplication {
 
