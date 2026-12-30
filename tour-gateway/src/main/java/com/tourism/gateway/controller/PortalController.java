@@ -38,6 +38,7 @@ public class PortalController {
                 + "</style></head><body><div class=\"wrap\">"
                 + "<h1>智慧文旅平台 · 开发门户</h1><p class=\"sub\">网关统一入口 <code>" + "http://localhost:8080" + "</code> · Nacos 控制台 <code>" + base + "/nacos</code>（账号 nacos / 密码 nacos）</p>"
                 + "<h2>先看点东西（只读，直接点开）</h2><div class=\"grid\">"
+                + "<a class=\"card\" href=\"/explore.html\" target=\"_blank\"><b>✦ 探索页（简约地图 · 点景点出卡片）</b><span>GET /explore.html</span></a>"
                 + "<a class=\"card\" href=\"/api/v1/resource/scenic\"><b>景区列表</b><span>GET /api/v1/resource/scenic</span></a>"
                 + "<a class=\"card\" href=\"/api/v1/resource/scenic/1\"><b>景区详情（滕王阁）</b><span>GET /api/v1/resource/scenic/1</span></a>"
                 + "<a class=\"card\" href=\"/api/v1/resource/spot?scenicId=1\"><b>景点（景区 id=1 下）</b><span>GET /api/v1/resource/spot?scenicId=1</span></a>"

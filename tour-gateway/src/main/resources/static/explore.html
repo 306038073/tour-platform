@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智慧文旅 · 南昌一日</title>
+<style>
+  /* ============================================================
+     设计原则（2026-12-30 定）：
+     1) 简约、呼吸感：一屏只看一件事，信息按"想看时才出现"分层
+     2) 人文感：标题用景点气质定字体，不追求信息密度
+     3) 没有外网依赖：系统字体 + 内联 SVG 地图，离线/答辩现场可用
+     字体按系统可用字体实现（宋/楷/黑/圆），拿到授权字体后可替换为 @font-face
+     ============================================================ */
+  :root{
+    --ink:#1f2430; --ink-2:#5b6472; --ink-3:#8b94a3;
+    --paper:#f7f4ee; --card:#ffffff; --line:#e8e2d6;
+    --accent:#b5442e;      /* 朱砂 */
+    --accent-2:#2f6f6a;    /* 青 */
+    --gold:#c9952b;
+    --shadow:0 18px 50px rgba(31,36,48,.16), 0 2px 8px rgba(31,36,48,.06);
+    --r:20px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased; overflow:hidden;
+  }
+
+  /* 顶部：极简标题，不堆功能 */
+  header{
+    position:fixed; top:0; left:0; right:0; height:64px; z-index:30;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 24px; pointer-events:none;
+  }
+  .brand{pointer-events:auto; display:flex; align-items:baseline; gap:10px}
+  .brand b{font-size:20px; letter-spacing:2px}
+  .brand small{color:var(--ink-3); font-size:12px; letter-spacing:1px}
+  .chip{
+    pointer-events:auto; background:rgba(255,255,255,.82); border:1px solid var(--line);
+    border-radius:999px; padding:7px 14px; font-size:12px; color:var(--ink-2);
+    backdrop-filter:blur(8px); box-shadow:0 2px 10px rgba(31,36,48,.06);
+  }
+
+  /* 舞台：地图铺满，作为"画布" */
+  .stage{position:absolute; inset:0}
+  svg.map{width:100%; height:100%; display:block}
+  .river{fill:#dce9e6; opacity:.9}
+  .road{stroke:#e3d9c8; stroke-width:2.2; fill:none; stroke-linecap:round}
+  .block{fill:#efe9dd}
+  .ring{fill:rgba(181,68,46,.10); animation:ring 2.6s ease-out infinite}
+  @keyframes ring{0%{r:6;opacity:.55}100%{r:38;opacity:0}}
+  .pin{cursor:pointer; transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+  .pin:hover{transform:translateY(-3px)}
+  .pin .dot{fill:var(--accent); stroke:#fff; stroke-width:3}
+  .pin .cap{font-size:16px; fill:#fff; pointer-events:none; font-weight:600}
+  .pin-note{font-size:11px; fill:var(--ink-2); opacity:0; transition:opacity .2s}
+  .pin:hover .pin-note{opacity:1}
+
+  /* 底部：一行标签，不要筛选条、不要瀑布流 */
+  .rail{
+    position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:25;
+    display:flex; gap:8px; padding:8px; border-radius:999px;
+    background:rgba(255,255,255,.86); border:1px solid var(--line);
+    box-shadow:0 10px 30px rgba(31,36,48,.12); backdrop-filter:blur(10px);
+  }
+  .rail button{
+    border:0; background:transparent; padding:8px 16px; border-radius:999px;
+    font-size:13px; color:var(--ink-2); cursor:pointer; transition:.2s; font-family:inherit;
+  }
+  .rail button:hover{background:#f1ece2; color:var(--ink)}
+  .rail button.on{background:var(--ink); color:#fff}
+
+  /* 景点浮层：平滑跳出的小卡片 */
+  .spot-card{
+    position:fixed; z-index:40; width:min(340px, calc(100vw - 32px));
+    left:0; top:0; opacity:0; transform:translateY(10px) scale(.96);
+    transition:opacity .28s ease, transform .34s cubic-bezier(.2,.9,.25,1.15);
+    pointer-events:none;
+  }
+  .spot-card.show{opacity:1; transform:translateY(0) scale(1); pointer-events:auto}
+  .card-inner{
+    background:var(--card); border-radius:var(--r); overflow:hidden;
+    box-shadow:var(--shadow); border:1px solid rgba(232,226,214,.9);
+  }
+  .card-top{position:relative; padding:18px 20px 14px}
+  .card-top .tag{
+    display:inline-block; font-size:11px; letter-spacing:1px; color:#fff;
+    background:var(--accent); border-radius:6px; padding:2px 8px; margin-bottom:8px;
+  }
+  .spot-title{
+    margin:0; font-size:30px; line-height:1.15; letter-spacing:1px;
+  }
+  /* 按景点气质切换标题字体（用系统已装字体族；可后续换成 @font-face 的自定义字体） */
+  .font-classic{font-family:"KaiTi","STKaiti","Kaiti SC","FangSong","STFangsong",serif; font-weight:700}
+  .font-ancient{font-family:"LiSu","STLiti","FZLiShu","KaiTi","STKaiti",serif; letter-spacing:3px}
+  .font-fun{
+    font-family:"YouYuan","Arial Rounded MT Bold","Comic Sans MS","Microsoft YaHei",cursive;
+    font-weight:800; letter-spacing:1px;
+    background:linear-gradient(90deg,#ff5e62,#ff9966,#ffd05a,#5ec6a2,#5aa9ff,#b06bff);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 1px 0 rgba(255,255,255,.6));
+  }
+  .font-zoo{
+    font-family:"YouYuan","Comic Sans MS","Arial Rounded MT Bold",cursive; font-weight:800;
+    color:#2f6f3a; letter-spacing:2px;
+    background-image:radial-gradient(circle at 12% 50%, #ffd166 5px, transparent 6px),
+      radial-gradient(circle at 38% 30%, #ff8c69 4px, transparent 5px),
+      radial-gradient(circle at 64% 62%, #9ad1d4 4px, transparent 5px),
+      radial-gradient(circle at 86% 34%, #f6bd60 4px, transparent 5px);
+    background-size:44px 44px; background-repeat:no-repeat;
+  }
+  .sub{margin:6px 0 0; font-size:12px; color:var(--ink-3); letter-spacing:.5px}
+  .card-body{padding:0 20px 16px; max-height:0; overflow:hidden; transition:max-height .4s ease}
+  .spot-card:hover .card-body, .spot-card.expanded .card-body{max-height:340px}
+  .kv{display:flex; gap:10px; padding:8px 0; border-top:1px dashed var(--line); font-size:13px; line-height:1.55}
+  .kv:first-child{border-top:0}
+  .kv .k{flex:0 0 52px; color:var(--ink-3); font-size:12px; padding-top:1px}
+  .kv .v{color:var(--ink-2)}
+  .view-btn{
+    display:block; width:100%; margin-top:4px; padding:11px; border:0; border-radius:12px;
+    background:var(--ink); color:#fff; font-size:13px; cursor:pointer; font-family:inherit;
+    transition:.2s;
+  }
+  .view-btn:hover{background:var(--accent)}
+  .close-x{
+    position:absolute; right:12px; top:12px; width:28px; height:28px; border-radius:50%;
+    border:0; background:#f3efe6; color:var(--ink-2); cursor:pointer; font-size:14px;
+  }
+  .close-x:hover{background:#e9e2d4}
+
+  /* 右侧：活动小卡（一行，收在边里） */
+  .events{
+    position:fixed; right:22px; top:84px; z-index:20; width:250px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .event{
+    background:rgba(255,255,255,.88); border:1px solid var(--line); border-radius:14px;
+    padding:10px 12px; box-shadow:0 4px 16px rgba(31,36,48,.06); backdrop-filter:blur(8px);
+  }
+  .event b{display:block; font-size:13px; letter-spacing:.3px}
+  .event span{font-size:11px; color:var(--ink-3)}
+  .event .fire{color:var(--accent)}
+
+  /* 底部托底的提示 */
+  .hint{position:fixed; left:24px; bottom:26px; z-index:19; font-size:12px; color:var(--ink-3)}
+  @media (max-width:720px){
+    .events{display:none}
+    .hint{display:none}
+    .rail{left:12px; right:12px; transform:none; justify-content:space-around; bottom:12px}
+    header{padding:0 14px}
+    .brand b{font-size:17px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><b>南昌 · 一日</b><small>EXPLORE NANCHANG</small></div>
+  <div class="chip">点击地图上的景点 ✦</div>
+</header>
+
+<div class="stage">
+  <!-- 简化底图：赣江 + 主干道 + 街区，纯 SVG 离线绘制，每 100 单位 ≈ 1 公里
+       真实坐标换算：以滕王阁 (115.8812, 28.6813) 为原点，经度 1°≈97.4km，纬度 1°≈110.9km -->
+  <svg class="map" id="map" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" aria-label="南昌景点地图">
+    <rect width="1000" height="700" fill="#f1ede4"/>
+    <!-- 赣江：从西南流向东北 -->
+    <path class="river" d="M -40 520 C 160 510, 260 470, 360 430 C 470 386, 540 360, 640 300 C 760 228, 860 190, 1040 150 L 1040 240 C 880 270, 780 300, 660 380 C 560 448, 500 470, 420 510 C 320 560, 180 590, -40 620 Z"/>
+    <!-- 街区色块（低对比，不抢戏） -->
+    <rect class="block" x="120" y="150" width="150" height="90" rx="14"/>
+    <rect class="block" x="420" y="110" width="170" height="110" rx="14"/>
+    <rect class="block" x="640" y="360" width="160" height="100" rx="14"/>
+    <rect class="block" x="150" y="560" width="130" height="70" rx="14"/>
+    <rect class="block" x="470" y="560" width="150" height="90" rx="14"/>
+    <!-- 主干道 -->
+    <path class="road" d="M 0 360 C 200 350, 380 352, 560 330 C 720 310, 850 280, 1000 250"/>
+    <path class="road" d="M 260 0 C 290 130, 320 240, 350 330 C 380 430, 420 520, 470 700"/>
+    <path class="road" d="M 620 0 C 600 120, 580 220, 570 330 C 560 440, 590 560, 640 700"/>
+    <path class="road" d="M 0 520 C 150 500, 300 505, 430 480 C 560 455, 700 460, 1000 430"/>
+    <!-- 大地标名（很淡，水印感） -->
+    <text x="760" y="470" font-size="26" fill="#c9c1b2" font-family="KaiTi,STKaiti,serif" letter-spacing="6">赣江</text>
+    <g id="pins"></g>
+  </svg>
+</div>
+
+<!-- 即将到来的活动（只露关键信息） -->
+<aside class="events" id="events"></aside>
+
+<div class="hint">简约 · 一张图 · 一个景点 · 一眼看完</div>
+
+<!-- 景点浮层 -->
+<div class="spot-card" id="spotCard" role="dialog" aria-label="景点信息">
+  <div class="card-inner">
+    <div class="card-top">
+      <button class="close-x" id="closeX" aria-label="关闭">✕</button>
+      <span class="tag" id="spType">景点</span>
+      <h2 class="spot-title font-classic" id="spName">滕王阁</h2>
+      <p class="sub" id="spSub">南昌 · 东湖区</p>
+    </div>
+    <div class="card-body">
+      <div class="kv"><div class="k">看点</div><div class="v" id="spHi"></div></div>
+      <div class="kv"><div class="k">历史</div><div class="v" id="spHis"></div></div>
+      <div class="kv"><div class="k">消费</div><div class="v" id="spCost"></div></div>
+      <div class="kv"><div class="k">开放</div><div class="v" id="spOpen"></div></div>
+      <button class="view-btn" id="viewBtn">进入景点详情 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- 底部模块入口：先占位，后续 M7 接真页面 -->
+<nav class="rail" aria-label="模块入口">
+  <button class="on" data-k="map">地图</button>
+  <button data-k="spot">景点</button>
+  <button data-k="food">美食</button>
+  <button data-k="stay">住宿</button>
+  <button data-k="plan">行程</button>
+</nav>
+
+<script>
+/* ============================================================
+   数据来源（全部走网关公开只读接口，无需登录）：
+   GET /api/v1/resource/scenic | /spot?scenicId= | /event?upcoming=1
+   GET /api/v1/resource/food/shop | /api/v1/lodging/homestay
+   页面渲染：景点 → 地图打点；点击 → 浮层小窗（按类型/关键词决定标题字体家族）
+   ============================================================ */
+const API = {
+  scenic: '/api/v1/resource/scenic',
+  spots: id => `/api/v1/resource/spot?scenicId=${id}`,
+  events: '/api/v1/resource/event?upcoming=1',
+  foods: '/api/v1/resource/food/shop',
+  stays: '/api/v1/lodging/homestay'
+};
+// 坐标换算：以滕王阁为原点，1 经度度≈97.4km、1 纬度度≈110.9km；SVG 1px≈10m（100单位≈1km）
+const ORIGIN = { lng: 115.8812, lat: 28.6813 }, CX = 500, CY = 350, KM_PER_X = 10;
+function project(lng, lat){
+  const kmx = (lng - ORIGIN.lng) * 97.4, kmy = (ORIGIN.lat - lat) * 110.9;
+  return [CX + kmx * KM_PER_X, CY + kmy * KM_PER_X];
+}
+// 标题字体家族：按景点气质/关键词选，可在 admin 里让运营指定（extJson.titleFont）
+function styleOf(spot){
+  let f = null;
+  try { f = JSON.parse(spot.extJson || '{}').titleFont } catch(e){}
+  const n = spot.name || '';
+  if (f) return 'font-' + f;
+  if (/阁|楼|殿|寺|塔|宫|祠|故居|书院|碑/.test(n)) return 'font-ancient';
+  if (/乐园|欢乐|电影|乐园|水上|游乐园|嘉年华/.test(n)) return 'font-fun';
+  if (/动物园|植物园|海洋馆|湿地|鸟|动物园/.test(n)) return 'font-zoo';
+  return 'font-classic';
+}
+const TYPE_TAG = t => ({'烟花秀':'烟花秀','演出':'演出','节庆':'节庆','展览':'展览','亲子':'亲子','演唱会':'演唱会'}[t] || '活动');
+
+let cache = { scenic:null, spots:[], events:[], foods:[], stays:[] };
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) }
+
+async function load(){
+  try {
+    const [scenic, events, foods, stays] = await Promise.all([
+      fetch(API.scenic).then(r=>r.json()).then(j=>j.data),
+      fetch(API.events).then(r=>r.json()).then(j=>j.data).catch(()=>[]),
+      fetch(API.foods).then(r=>r.json()).then(j=>j.data).catch(()=>[]),
+      fetch(API.stays).then(r=>r.json()).then(j=>j.data).catch(()=>[])
+    ]);
+    cache.scenic = (scenic||[])[0] || null;
+    cache.events = events || []; cache.foods = foods || []; cache.stays = stays || [];
+    if (cache.scenic) {
+      const spots = await fetch(API.spots(cache.scenic.id)).then(r=>r.json()).then(j=>j.data||[]);
+      cache.spots = spots;
+    }
+    renderPins(); renderEvents();
+  } catch (e) {
+    document.querySelector('.chip').textContent = '数据加载失败：请确认后端已启动';
+    console.error(e);
+  }
+}
+
+function renderPins(){
+  const g = document.getElementById('pins');
+  g.innerHTML = '';
+  cache.spots.forEach((sp, i) => {
+    const [x, y] = project(sp.lng || ORIGIN.lng, sp.lat || ORIGIN.lat);
+    const wrap = document.createElementNS('http://www.w3.org/2000/svg','g');
+    wrap.setAttribute('class','pin'); wrap.setAttribute('transform',`translate(${x},${y})`);
+    wrap.innerHTML = `<circle class="ring" cx="0" cy="0" r="6"/><circle class="dot" cx="0" cy="26" r="19"/><text class="cap" x="0" y="33" text-anchor="middle">${esc((sp.name||'景').replace(/景区|公园/g,'').slice(0,2))}</text><text class="pin-note" x="0" y="-8" text-anchor="middle">${esc(sp.name||'')}</text>`;
+    wrap.addEventListener('click', ev => { ev.stopPropagation(); openSpot(sp, x, y); });
+    g.appendChild(wrap);
+  });
+  // 没点位时给一个提示
+  if (!cache.spots.length) {
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x', 500); t.setAttribute('y', 350); t.setAttribute('text-anchor','middle');
+    t.setAttribute('fill', '#8b94a3'); t.setAttribute('font-size', 16); t.textContent = '这个景区还没有可展示的景点';
+    g.appendChild(t);
+  }
+}
+
+function renderEvents(){
+  const box = document.getElementById('events');
+  box.innerHTML = '';
+  cache.events.slice(0, 3).forEach(e => {
+    const d = e.startTime ? new Date(e.startTime) : null;
+    const day = d ? `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : '';
+    const el = document.createElement('div');
+    el.className = 'event';
+    el.innerHTML = `<b><span class="fire">✦</span> ${esc(TYPE_TAG(e.type))} · ${esc(e.title)}</b><span>${esc(day)} ${esc(e.location||'')}${e.priceInfo?' · '+esc(e.priceInfo):''}</span>`;
+    box.appendChild(el);
+  });
+}
+
+let currentCard = null;
+function openSpot(sp, x, y){
+  const card = document.getElementById('spotCard');
+  document.getElementById('spType').textContent = ({'景点':'景点','历史建筑':'历史建筑'}[sp.type] || '景点');
+  const name = document.getElementById('spName');
+  name.textContent = (sp.name || '景点').replace(/主阁|景区$/,'') || sp.name;
+  name.className = 'spot-title ' + styleOf(sp);
+  document.getElementById('spSub').textContent = [cache.scenic?.city || '南昌', cache.scenic?.district || '', sp.openTime ? '开园 ' + sp.openTime : ''].filter(Boolean).join(' · ');
+  document.getElementById('spHi').textContent = sp.highlights || '—';
+  document.getElementById('spHis').textContent = sp.history || '—';
+  document.getElementById('spCost').textContent = sp.costRef || '—';
+  document.getElementById('spOpen').textContent = sp.openTime || '—';
+  document.getElementById('viewBtn').onclick = () => alert('景点详情页在 M7 前端阶段实现，先看浮层信息 ✦');
+  // 定位：点在右半屏就放左边，避免出界
+  const cw = Math.min(340, window.innerWidth - 32), ch = card.offsetHeight || 230;
+  let left = x + 26, top = y - 40;
+  if (left + cw > window.innerWidth - 16) left = x - cw - 26;
+  if (left < 16) left = 16;
+  if (top + ch > window.innerHeight - 90) top = window.innerHeight - 90 - ch;
+  if (top < 72) top = 72;
+  card.style.left = left + 'px'; card.style.top = top + 'px';
+  card.classList.add('show');
+  currentCard = sp.id;
+}
+function closeSpot(){ document.getElementById('spotCard').classList.remove('show'); currentCard = null; }
+document.getElementById('closeX').onclick = closeSpot;
+document.getElementById('map').addEventListener('click', ev => { if (!ev.target.closest('.pin')) closeSpot(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSpot(); });
+
+// 底部标签：目前只高亮，页面在 M7 实现（保持"简约第一屏"不造假）
+document.querySelectorAll('.rail button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.rail button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  document.querySelector('.chip').textContent = b.dataset.k === 'map' ? '点击地图上的景点 ✦' : `${b.textContent}正在建设中 · 先看地图吧`;
+});
+
+load();
+</script>
+</body>
+</html>

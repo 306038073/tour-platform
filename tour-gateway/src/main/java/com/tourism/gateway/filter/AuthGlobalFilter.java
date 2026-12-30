@@ -158,7 +158,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         // 完全公开（无需登录，方法不限）
         if (path.equals("/api/v1/user/register") || path.equals("/api/v1/user/login")
                 || path.equals("/api/v1/user/wx-login") || path.matches("^/api/v1/[a-z]+/admin/login$")
-                || path.matches("^/api/v1/[a-z]+/ping$") || path.equals("/api/v1/user/options") || path.equals("/") || path.equals("/index.html")
+                || path.matches("^/api/v1/[a-z]+/ping$") || path.equals("/api/v1/user/options") || path.equals("/") || path.equals("/index.html") || path.equals("/explore.html")
                 || path.startsWith("/actuator/") || path.startsWith("/doc.html")
                 || path.startsWith("/webjars/") || path.startsWith("/v3/api-docs")) {
             return true;
