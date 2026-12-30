@@ -173,6 +173,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         }
         return path.matches("^/api/v1/lodging/(homestay|room|calendar).*")
                 || path.matches("^/api/v1/content/(note|guide|review)(/\\d+)?$")
+                || path.equals("/api/v1/order/coupon/available")
                 || path.matches("^/api/v1/marketing/(coupon|promotion).*");
     }
 

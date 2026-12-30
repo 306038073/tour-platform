@@ -47,6 +47,7 @@ public class PortalController {
                 + "<a class=\"card\" href=\"/api/v1/resource/food/shop\"><b>美食店铺</b><span>GET /api/v1/resource/food/shop</span></a>"
                 + "<a class=\"card\" href=\"/api/v1/lodging/homestay\"><b>住宿</b><span>GET /api/v1/lodging/hotel</span></a>"
                 + "<a class=\"card\" href=\"/api/v1/user/options\"><b>偏好标签字典（前端下拉用）</b><span>GET /api/v1/user/options</span></a>"
+                + "<a class=\"card\" href=\"/api/v1/order/coupon/available\"><b>可领优惠券（M3）</b><span>GET /api/v1/order/coupon/available</span></a>"
                 + "<a class=\"card\" href=\"/api/v1/user/ping\"><b>健康探针</b><span>GET /api/v1/user/ping</span></a>"
                 + "</div>"
                 + "<h2>现在还没做（M3 起）</h2><div class=\"demo\"><span class=\"tag\">下一步</span>登录/下单/支付/我的订单等写操作接口需要 JWT，等 M3 交易订单做完再给你页面入口。"
