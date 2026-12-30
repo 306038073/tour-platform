@@ -52,6 +52,13 @@ spring:
             allowedHeaders: "*"
             allowCredentials: true
 
+# JWT：和用户服务(tour-user)保持同一份 secret/issuer，否则验签失败
+# 部署时用环境变量 TOUR_JWT_SECRET 覆盖
+tour:
+  jwt:
+    secret: ${TOUR_JWT_SECRET:tour-platform-dev-secret-change-me-2026-please}
+    issuer: ${TOUR_JWT_ISSUER:tour-platform}
+
 server:
   port: 8080
 
