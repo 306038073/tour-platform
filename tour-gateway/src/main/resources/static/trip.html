@@ -45,18 +45,19 @@
   .daysrow{display:flex;gap:10px;margin-top:22px}
   .daysrow .tile{flex:1;padding:14px 8px}
 
-  /* 第 2 步：意境大卡片 */
-  .wishcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
-  .wishcard{position:relative;border:0;border-radius:20px;overflow:hidden;cursor:pointer;text-align:left;padding:0;font-family:inherit;color:#fff;min-height:150px;box-shadow:0 10px 26px rgba(31,36,48,.12);transition:transform .25s var(--spring),box-shadow .2s;isolation:isolate}
+  /* 第 2 步：主题大卡片 —— 真实照片，统一 16:10 比例（3 列 / 手机 2 列同样比例） */
+  .wishcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(208px,1fr));gap:14px}
+  .wishcard{position:relative;display:block;border:0;border-radius:20px;overflow:hidden;cursor:pointer;text-align:left;padding:0;font-family:inherit;color:#fff;aspect-ratio:16/10;box-shadow:0 10px 26px rgba(31,36,48,.12);transition:transform .25s var(--spring),box-shadow .2s;isolation:isolate;background:#3a3a3a}
   .wishcard:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 16px 34px rgba(31,36,48,.18)}
-  .wishcard .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.86;background:#ddd}
-  .wishcard::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.55) 75%);z-index:1}
-  .wishcard .txt{position:relative;z-index:2;padding:14px 16px;display:flex;flex-direction:column;justify-content:flex-end;height:150px}
-  .wishcard b{font-size:19px;letter-spacing:1px}
-  .wishcard small{font-size:12px;opacity:.92;line-height:1.5;margin-top:2px}
-  .wishcard .em{position:absolute;top:12px;left:14px;font-size:24px;z-index:2;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
-  .wishcard.on{outline:3px solid var(--accent);outline-offset:2px;transform:translateY(-3px)}
-  .wishcard .tick{position:absolute;top:10px;right:12px;z-index:3;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--accent);display:none;align-items:center;justify-content:center;font-size:14px;font-weight:800}
+  .wishcard .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s ease}
+  .wishcard:hover .pic{transform:scale(1.05)}
+  .wishcard::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,0,0,.02) 0%,rgba(0,0,0,.06) 40%,rgba(0,0,0,.42) 68%,rgba(0,0,0,.72) 100%)}
+  .wishcard .txt{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:12px 16px 13px;display:flex;flex-direction:column;justify-content:flex-end}
+  .wishcard b{font-size:19px;letter-spacing:1px;line-height:1.2;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+  .wishcard small{font-size:12px;opacity:.94;line-height:1.45;margin-top:3px;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .wishcard .em{position:absolute;top:10px;left:12px;z-index:2;font-size:15px;width:30px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:rgba(20,20,20,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .wishcard.on{outline:3px solid var(--accent);outline-offset:2px;transform:translateY(-3px);box-shadow:0 16px 34px rgba(181,68,46,.28)}
+  .wishcard .tick{position:absolute;top:10px;right:12px;z-index:3;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--accent);display:none;align-items:center;justify-content:center;font-size:14px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.25)}
   .wishcard.on .tick{display:flex;animation:pop .4s var(--spring)}
   @keyframes pop{0%{transform:scale(0)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
 
@@ -130,7 +131,7 @@
   .empty{color:var(--sub);text-align:center;padding:36px 0}
   .err{color:#c0392b}
   .foot{color:var(--sub);font-size:12px;margin-top:18px;line-height:1.8}
-  @media (max-width:560px){h1{font-size:24px}.stage{padding:22px 18px}.ttime{flex-basis:70px}.sname{font-size:18px}.wishcards{grid-template-columns:1fr 1fr}.wishcard,.wishcard .txt{min-height:130px;height:130px}.wishcard b{font-size:16px}}
+  @media (max-width:560px){h1{font-size:24px}.stage{padding:22px 18px}.ttime{flex-basis:70px}.sname{font-size:18px}.wishcards{grid-template-columns:1fr 1fr;gap:10px}.wishcard{border-radius:16px}.wishcard b{font-size:15px}.wishcard small{font-size:11px;line-height:1.35}.wishcard .txt{padding:10px 12px 11px}.wishcard .em{width:26px;height:26px;font-size:13px;top:8px;left:8px}.wishcard .tick{top:8px;right:8px;width:20px;height:20px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -154,54 +155,22 @@ const $ = s => document.querySelector(s);
 const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-/* ---------- 偏好大卡：图 + 标题 + 一句文案（图按城市+偏好生成） ---------- */
+/* ---------- 偏好大卡：真实照片 + 标题 + 一句文案（每类偏好一张 16:10 照片） ---------- */
 const PREF = [
-  ['历史','🏛','听一段城里没有说倦的故事'],
-  ['美食','🍜','把当地味道吃个明白'],
-  ['亲子','🧸','陪孩子一起发现新鲜事'],
-  ['夜游','🌙','看灯光落下去的样子'],
-  ['自然','🌿','把肺里换成山野的气'],
-  ['摄影','📷','收几张别人拍不到的夜景'],
-  ['研学','🎓','边看边学，带着问题出发'],
-  ['休闲','🛋','什么也不赶，慢下来待着'],
-  ['演出','🎭','赶一场当地正在热闹的戏'],
-  ['购物','🛍','带点只属于这里的东西']
+  ['历史','🏛','听一段城里没有说倦的故事','history'],
+  ['美食','🍜','把当地味道吃个明白','food'],
+  ['亲子','🧸','陪孩子一起发现新鲜事','family'],
+  ['夜游','🌙','看灯光落下去的样子','night'],
+  ['自然','🌿','把肺里换成山野的气','nature'],
+  ['摄影','📷','收几张别人拍不到的夜景','photo'],
+  ['研学','🎓','边看边学，带着问题出发','study'],
+  ['休闲','🛋','什么也不赶，慢下来待着','relax'],
+  ['演出','🎭','赶一场当地正在热闹的戏','show'],
+  ['购物','🛍','带点只属于这里的东西','shopping']
 ];
-
-/* 城市场景色板：每城一套（北方/南方/山区 明显不同，避免张冠李戴） */
-const CITY_SCENE = {
-  '南昌': { sky:'#f5c9a8', land:'#c98f5a', water:'#8fc3d4', accent:'#7da25c', motif:'滕王阁 · 赣江 · 橙子' },
-  '九江': { sky:'#cfd9e2', land:'#5d7a6a', water:'#a9c9d9', accent:'#6e8f6a', motif:'庐山云海 · 浔阳江 · 瀑布' },
-  '赣州': { sky:'#f0d9b5', land:'#b57a4a', water:'#7ab0c6', accent:'#c9a24a', motif:'宋城城墙 · 城墙砖 · 脐橙' },
-  '上饶': { sky:'#dbe7d0', land:'#6f9562', water:'#9cc3c7', accent:'#8fb05a', motif:'三清山 · 婺源油菜花 · 徽派白墙' },
-  '哈尔滨': { sky:'#e6edf4', land:'#9fb3c8', water:'#bcd3e6', accent:'#c8d8e8', motif:'冰雪 · 松花江 · 冻梨' },
-  '北京': { sky:'#f3dcb8', land:'#b38b5e', water:'#9fb9c9', accent:'#c94f3a', motif:'故宫红墙 · 胡同 · 狮子' },
-  '西安': { sky:'#f0d0a4', land:'#b0804f', water:'#9db7c5', accent:'#c9a24a', motif:'城墙 · 钟楼 · 肉夹馍' }
-};
-
-/* 生成「该城市+该偏好」的 SVG 场景卡片（data URI，离线可用，绝不串图） */
-function sceneSvg(city, pref){
-  const c = CITY_SCENE[city] || CITY_SCENE['南昌'];
-  const emoji = {历史:'🏛',美食:'🍜',亲子:'🧸',夜游:'🌙',自然:'🌿',摄影:'📷',研学:'🎓',休闲:'🛋',演出:'🎭',购物:'🛍'}[pref] || '✦';
-  const night = pref === '夜游';
-  const sky = night ? '#16233f' : c.sky;
-  const sun = night ? '<circle cx="640" cy="70" r="26" fill="#ffe9a8" opacity=".9"/><circle cx="640" cy="70" r="40" fill="#ffe9a8" opacity=".15"/>' : `<circle cx="640" cy="60" r="34" fill="#fff" opacity=".55"/>`;
-  const extra = {
-    '历史': `<path d="M60 150h140v60H60z M75 150l55-30 55 30" fill="${c.land}" opacity=".9"/><path d="M75 210v-40h110v40" fill="#fff" opacity=".5"/>`,
-    '美食': `<ellipse cx="130" cy="190" rx="70" ry="16" fill="#fff" opacity=".7"/><path d="M70 175c10-30 110-30 120 0z" fill="#f5a742"/><path d="M90 175c5-14 30-18 40-2" stroke="#c96f2a" stroke-width="6" fill="none"/>`,
-    '亲子': `<circle cx="90" cy="170" r="24" fill="#ffcf5c"/><circle cx="140" cy="155" r="18" fill="#8fd0a8"/><circle cx="185" cy="172" r="21" fill="#f58f7c"/>`,
-    '夜游': `<path d="M0 200h260v40H0z" fill="#0f1a30" opacity=".7"/>` + [20,70,120,170,210].map((x,i)=>`<rect x="${x}" y="${120 - (i%3)*18}" width="16" height="${80+(i%3)*18}" fill="#ffe9a8" opacity=".65"/>`).join(''),
-    '自然': `<path d="M40 210l45-70 40 50 30-40 50 60z" fill="${c.accent}" opacity=".95"/><path d="M170 210l40-50 50 50z" fill="#8fbf6f" opacity=".8"/>`,
-    '摄影': `<rect x="80" y="140" width="90" height="60" rx="10" fill="#333" opacity=".8"/><circle cx="125" cy="170" r="20" fill="#9fb9c9"/><circle cx="125" cy="170" r="10" fill="#333"/>`,
-    '研学': `<rect x="80" y="130" width="80" height="90" rx="6" fill="#fff" opacity=".85"/><path d="M95 150h50M95 165h50M95 180h30" stroke="#b0804f" stroke-width="5"/>`,
-    '休闲': `<path d="M30 200h200" stroke="#fff" stroke-width="6" opacity=".6"/><path d="M80 200c0-40 20-60 50-60s50 20 50 60" fill="none" stroke="#8d6e63" stroke-width="8"/>`,
-    '演出': `<circle cx="140" cy="130" r="26" fill="#e8756a"/><path d="M140 156l-10 40h20z" fill="#e8756a"/>`,
-    '购物': `<path d="M90 160h100l-10 50H100z" fill="#e0a14a"/><path d="M110 160c0-28 60-28 60 0" fill="none" stroke="#b5442e" stroke-width="6"/>`
-  }[pref] || '';
-  const hills = `<path d="M0 210c60-30 110-40 160-20s90 20 140 6v60H0z" fill="${c.land}" opacity=".55"/>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 240"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="${night ? '#2a3b5c' : '#fff5e6'}"/></linearGradient></defs><rect width="760" height="240" fill="url(#g)"/>${sun}${hills}<path d="M0 190c120-18 260-10 380 0s260 14 380 0v50H0z" fill="${c.water}" opacity=".8"/>${extra}<text x="30" y="42" font-size="26" font-family="Microsoft YaHei, sans-serif">${emoji}</text><text x="740" y="40" font-size="20" text-anchor="end" font-family="KaiTi, STKaiti, serif" fill="#fff" opacity=".9">${esc(c.motif)}</text><text x="700" y="120" font-size="64" text-anchor="middle" opacity=".35">${emoji}</text></svg>`;
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-}
+/* 偏好卡配图：打包在本站 img/trip/ 下的 Pexels 免费授权照片（800×500，16:10），不依赖外网 */
+const PREF_PIC = Object.fromEntries(PREF.map(([k,,,img]) => [k, 'img/trip/' + img + '.jpg']));
+const PREF_PHOTO = (k) => PREF_PIC[k] || 'img/trip/history.jpg';
 
 const CITIES = [['南昌','滕王阁 · 秋水广场',1],['九江','庐山 · 浔阳楼',0],['赣州','宋城 · 通天岩',0],['上饶','三清山 · 婺源',0],['哈尔滨','冰雪大世界 · 中央大街',0],['北京','故宫 · 胡同',0]];
 const FONT = name => {
@@ -239,9 +208,9 @@ function go(stepN){
     box.innerHTML = `<div class="stage">
       <p class="steplabel">第 2 步 · 共 3 步</p>
       <h2 class="q">这一趟，想着重感受${esc(ans.city)}的什么？</h2>
-      <p class="qhint">可多选（最多 5 个），也可以跳过——我会按最热门的来。配图随城市和主题变化。</p>
-      <div class="wishcards">${PREF.map(([k,em,tip]) => `<button class="wishcard ${ans.prefs.includes(k)?'on':''}" data-pref="${k}">
-        <img class="pic" src="${sceneSvg(ans.city, k)}" alt="">
+      <p class="qhint">可多选（最多 5 个），也可以跳过——我会按最热门的来。</p>
+      <div class="wishcards">${PREF.map(([k,em,tip,img],idx) => `<button class="wishcard ${ans.prefs.includes(k)?'on':''}" data-pref="${k}" aria-pressed="${ans.prefs.includes(k)?'true':'false'}">
+        <img class="pic" src="img/trip/${img}.jpg" alt="${k}主题配图" decoding="async" fetchpriority="${idx < 3 ? 'high' : 'auto'}" onerror="this.onerror=null;this.src=PREF_PHOTO('history')">
         <span class="em">${em}</span><span class="tick">✓</span>
         <span class="txt"><b>${k}</b><small>${tip}</small></span></button>`).join('')}</div>
       <div class="actions"><button class="btn ghost big" id="back2">← 上一步</button><button class="btn primary big" id="next2">下一步 · 人数和预算 →</button></div>
@@ -250,6 +219,7 @@ function go(stepN){
       const k = b.dataset.pref; const i = ans.prefs.indexOf(k);
       if (i >= 0) ans.prefs.splice(i,1); else { if (ans.prefs.length >= 5) { toast('最多选 5 个偏好～'); return; } ans.prefs.push(k); }
       b.classList.toggle('on');
+      b.setAttribute('aria-pressed', b.classList.contains('on') ? 'true' : 'false');
     });
     $('#back2').onclick = () => go(1);
     $('#next2').onclick = () => go(3);
