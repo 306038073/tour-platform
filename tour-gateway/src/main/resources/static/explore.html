@@ -30,10 +30,12 @@
   .chip b{color:var(--accent)}
 
   /* ---- 地图视口：可拖动/缩放（相当于一个简易地图引擎） ---- */
-  .viewport{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;z-index:1}
+  .viewport{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;z-index:3;background:transparent}
   .viewport.dragging{cursor:grabbing}
   .world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;width:1000px;height:700px}
-  .world svg{display:block;width:1000px;height:700px}
+  .world svg{display:block;width:1000px;height:700px;opacity:.28}
+  body.has-tiles .world svg{opacity:0}
+  body.has-tiles .world svg .district-name{opacity:1}
   .river{fill:#dce9e6;opacity:.9}
   .road{stroke:#e3d9c8;stroke-width:2.2;fill:none;stroke-linecap:round}
   .block{fill:#efe9dd}
@@ -137,7 +139,7 @@
 <div class="viewport" id="viewport">
   <div class="world" id="world">
     <svg viewBox="0 0 1000 700" aria-label="南昌景点地图">
-      <rect width="1000" height="700" fill="#f1ede4"/>
+      <rect width="1000" height="700" fill="transparent"/>
       <path class="river" d="M -40 520 C 160 510, 260 470, 360 430 C 470 386, 540 360, 640 300 C 760 228, 860 190, 1040 150 L 1040 240 C 880 270, 780 300, 660 380 C 560 448, 500 470, 420 510 C 320 560, 180 590, -40 620 Z"/>
       <rect class="block" x="120" y="150" width="150" height="90" rx="14"/>
       <rect class="block" x="420" y="110" width="170" height="110" rx="14"/>
@@ -223,8 +225,8 @@ let lastTileKey = '';
 let lastMarkerLevel = -1;
 let lastDistrictShown = null;
 
-/* 高德瓦片地址（公开瓦片服务，轻量底图 style=8）；按需要求取，缓存复用 */
-function tileUrl(x, y, z){ return `https://webrd0${(x + y) % 4 + 1}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=${x}&y=${y}&z=${z}`; }
+/* 高德瓦片地址（公开瓦片服务，完整底图 style=7）；按需要求取，缓存复用 */
+function tileUrl(x, y, z){ return `https://webrd0${(x + y) % 4 + 1}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x=${x}&y=${y}&z=${z}`; }
 const lngToTileX = (lng, z) => (lng + 180) / 360 * Math.pow(2, z);
 const latToTileY = (lat, z) => (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * Math.pow(2, z);
 const tileXToLng = (x, z) => x / Math.pow(2, z) * 360 - 180;
@@ -299,31 +301,40 @@ document.addEventListener('keydown', e => {
 
 /* ---------- 地图分层：瓦片底图 + 区域名 + 点位大小/显隐 随缩放变化（像高德一样） ---------- */
 function renderMapLayers(){ /* 高德瓦片底图（style=8 轻量路网）+ 视角变化重绘 */
-  // 1) 高德瓦片：根据视口四角反算当前经纬度范围，取 256 像素瓦片铺满视口
+  // 1) 高德瓦片底图：一个 2D 视图（中心经纬度 + 缩放），拖拽/缩放直接改中心并重铺瓦片
   const W = window.innerWidth, H = window.innerHeight;
-  // 世界坐标 → 经纬度
-  const ll = (wx, wy) => [ORIGIN.lng + (wx - CX) / KM_PER_X / 97.4, ORIGIN.lat - (wy - CY) / KM_PER_X / 110.9];
-  const tl = ll((0 - view.x) / view.s, (0 - view.y) / view.s), br = ll((W - view.x) / view.s, (H - view.y) / view.s);
-  const spanLng = Math.abs(br[0] - tl[0]);
-  const z = Math.max(4, Math.min(18, Math.round(Math.log2(360 / spanLng * (W / 256)))));
-  const tx0 = Math.floor(lngToTileX(tl[0], z)), tx1 = Math.floor(lngToTileX(br[0], z));
-  const ty0 = Math.floor(latToTileY(tl[1], z)), ty1 = Math.floor(latToTileY(br[1], z));
-  const key = `${z}:${tx0}:${ty0}`;
   const bg = document.getElementById('tilebg');
-  bg.style.cssText = `position:fixed;inset:0;width:auto;height:auto;pointer-events:none;z-index:0;background:#eef1ee`;
-  if (key !== lastTileKey) {
-    lastTileKey = key; bg.innerHTML = '';
-  }
-  // 用两个角点做线性映射：任意瓦片像素 (px,py) → 屏幕
-  const p00 = screenOfLngLat(tl[0], tl[1], z), p10 = screenOfLngLat(br[0], tl[1], z), p01 = screenOfLngLat(tl[0], br[1], z);
-  const ax = (p10[0] - p00[0]) / ((lngToTileX(br[0], z) - lngToTileX(tl[0], z)) * 256 || 1);
-  const ay = (p01[1] - p00[1]) / ((latToTileY(br[1], z) - latToTileY(tl[1], z)) * 256 || 1);
+  bg.style.cssText = `position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:1;background:#e9ede9;overflow:hidden`;
+  // 世界像素 → 屏幕
+  const sxOf = wx => wx * view.s + view.x, syOf = wy => wy * view.s + view.y;
+  // 视口四角反算经纬度（用真实屏幕坐标）
+  const wll = (sx, sy) => [ORIGIN.lng + (((sx - view.x) / view.s) - CX) / KM_PER_X / 97.4, ORIGIN.lat - ((((sy - view.y) / view.s) - CY)) / KM_PER_X / 110.9];
+  const tl = wll(0, 0), br = wll(W, H);
+  const spanLng = Math.abs(br[0] - tl[0]);
+  const z = Math.max(3, Math.min(18, Math.round(Math.log2(360 / spanLng * (W / 256)))));
+  // 固定世界像素 → 瓦片像素的映射：经纬度投影到 z 级瓦片像素，再换算回屏幕
+  const tilePix = (lng, lat) => [lngToTileX(lng, z) * 256, latToTileY(lat, z) * 256];
+  const tlPix = tilePix(tl[0], tl[1]);
+  const tx0 = Math.floor(tlPix[0] / 256), tx1 = Math.floor(tilePix(br[0], tl[1])[0] / 256);
+  const ty0 = Math.floor(tlPix[1] / 256), ty1 = Math.floor(tilePix(tl[0], br[1])[1] / 256);
+  const key = `${z}`;
+  if (key !== lastTileKey) { lastTileKey = key; bg.innerHTML = ''; }
+  // 1 瓦片像素 = 多少屏幕像素：用视口宽 / 视口内瓦片像素宽
+  const tileW = tilePix(br[0], tl[1])[0] - tlPix[0];
+  const pxPerTilePix = W / Math.max(1e-6, tileW);
+  // 贴一张瓦片到屏幕：瓦片左上角的瓦片像素坐标
   for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
-    let img = bg.querySelector('img[data-t="' + tx + ':' + ty + '"]');
-    if (!img) { img = document.createElement('img'); img.dataset.t = tx + ':' + ty; img.alt = ''; img.src = tileUrl(tx, ty, z); img.onerror = () => { img.style.visibility = 'hidden'; }; bg.appendChild(img); }
-    const px = tx * 256, py = ty * 256;
-    const sx = p00[0] + (px - lngToTileX(tl[0], z) * 256) * ax, sy = p00[1] + (py - latToTileY(tl[1], z) * 256) * ay;
-    img.style.cssText = `position:absolute;left:${sx}px;top:${sy}px;width:${256 * ax}px;height:${256 * Math.abs(ay)}px;filter:saturate(.7) opacity(.92);`;
+    const id = tx + ':' + ty;
+    let img = bg.querySelector('img[data-t="' + id + '"]');
+    if (!img) {
+      img = document.createElement('img'); img.dataset.t = id; img.alt = ''; img.loading = 'eager';
+      img.src = tileUrl(tx, ty, z);
+      img.onload = () => { document.body.classList.add('has-tiles'); };
+      bg.appendChild(img);
+    }
+    const left = Math.floor((tx * 256 - tlPix[0]) * pxPerTilePix);
+    const top = Math.floor((ty * 256 - tlPix[1]) * pxPerTilePix);
+    img.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${Math.ceil(256 * pxPerTilePix) + 2}px;height:${Math.ceil(256 * pxPerTilePix) + 2}px;max-width:none;filter:saturate(.9) contrast(1.02);`;
   }
   // 2) 点位：缩放分级（越小越少越概括，越大越多越细）+ 碰撞避让（屏幕像素，避免全挤一起）
   const level = view.s;
