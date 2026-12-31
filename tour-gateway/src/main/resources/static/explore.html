@@ -32,8 +32,11 @@
   /* ---- 地图视口：可拖动/缩放（相当于一个简易地图引擎） ---- */
   .viewport{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;z-index:3;background:transparent}
   .viewport.dragging{cursor:grabbing}
-  .world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;width:1000px;height:700px}
-  .world svg{display:block;width:1000px;height:700px;opacity:.28}
+  /* world 只做平移；缩放由 JS 换算屏幕坐标，标记保持固定像素（高德式） */
+  .world{position:absolute;left:0;top:0;width:1000px;height:700px}
+  /* world 不再整体缩放：SVG 改为全屏视口，手绘底图由 JS 按 view 重画（或保持透明兜底） */
+  .world svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block;opacity:.28}
+  #handLayer,#districtLayer{pointer-events:none}
   body.has-tiles .world svg{opacity:0}
   body.has-tiles .world svg .district-name{opacity:1}
   .river{fill:#dce9e6;opacity:.9}
@@ -43,15 +46,16 @@
 
   /* ---- 点位：全部用屏幕坐标（world 内的绝对定位），鼠标移上去只做轻微放大，绝不位移跳变 ---- */
   .pin{position:absolute;width:0;height:0;transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px));z-index:5;transition:transform .18s ease}
-  .pin-inner{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;border:3px solid #fff;box-shadow:0 4px 14px rgba(181,68,46,.35);transition:transform .2s var(--spring),background .2s,box-shadow .2s;will-change:transform}
+  /* 高德式：图标固定屏幕像素，尺寸由 --sz 控制（JS 按缩放级别设 16~26px），不再整体放大 */
+  .pin-inner{position:absolute;left:calc(var(--sz,20px)/-2);top:calc(var(--sz,20px)/-2);width:var(--sz,20px);height:var(--sz,20px);border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:calc(var(--sz,20px)*.5);font-weight:700;cursor:pointer;border:2px solid #fff;box-shadow:0 3px 10px rgba(181,68,46,.32);transition:transform .2s var(--spring),background .2s,box-shadow .2s;will-change:transform}
   .pin-inner:hover{background:#d95a3e;box-shadow:0 8px 22px rgba(181,68,46,.45)}
   .pin-inner .cap{pointer-events:none;white-space:nowrap}
-  .pin .ring{position:absolute;left:calc(var(--sz,26px)/-2);top:calc(var(--sz,26px)/-2);width:var(--sz,26px);height:var(--sz,26px);border-radius:50%;border:2px solid rgba(181,68,46,.5);animation:ring 2.6s ease-out infinite;pointer-events:none}
+  .pin .ring{display:none}
   @keyframes ring{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.3);opacity:0}}
   .pin .note{position:absolute;left:50%;top:-26px;transform:translateX(-50%);white-space:nowrap;font-size:10.5px;color:var(--ink-2);background:rgba(255,255,255,.92);padding:2px 7px;border-radius:999px;border:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .2s;font-weight:500}
   .pin-inner:hover+.note,.pin:hover .note{opacity:1}
-  /* "Q弹"出现：缩放 0 → 1.18 → 1，带弹簧回弹；用 CSS 变量 --i 做错峰 */
-  .pin.pop{animation:pop .62s var(--spring) both;animation-delay:calc(var(--i) * 55ms)}
+  /* "Q弹"出现：只作用在图标本身（不动外层 .pin，避免覆盖居中偏移）；--i 错峰 */
+  .pin.pop .pin-inner{animation:pop .62s var(--spring) both;animation-delay:calc(var(--i) * 55ms)}
   @keyframes pop{0%{transform:scale(0)}60%{transform:scale(1.22)}82%{transform:scale(.94)}100%{transform:scale(1)}}
   .pin.kind-food .pin-inner{background:#c98a1c;box-shadow:0 4px 14px rgba(201,138,28,.35)}
   .pin.kind-stay .pin-inner{background:#2f6f6a;box-shadow:0 4px 14px rgba(47,111,106,.35)}
@@ -115,20 +119,21 @@
 
   .district-name{font-size:24px;fill:#7d7466;font-weight:600;letter-spacing:6px;opacity:.75;pointer-events:none;transition:opacity .3s}
   .district-name.hide{opacity:0}
-  .pin.small .pin-inner{width:14px;height:14px;left:-7px;top:-7px;font-size:0;border-width:2px}
+  /* 小圆点态（次要点在中等缩放时）：只留纯色小圆，无字 */
+  .pin.small .pin-inner{--sz:14px !important;font-size:0;border-width:1.5px}
   .pin.small .ring{display:none}.pin.small .note{display:none}
-  .pin:not(.small) .pin-inner{width:var(--sz,26px);height:var(--sz,26px);left:calc(var(--sz,26px)/-2);top:calc(var(--sz,26px)/-2)}
-  .pin.small .mini-img{width:20px;height:20px;border-radius:50%;object-fit:cover;display:block}
+  .pin.small .mini-img{display:none}
   .pin-inner .mini-img{display:none}
-  .pin.small:not(.fav) .pin-inner .cap{display:none}
-  .pin.small:not(.fav) .pin-inner .mini-img{display:block}
-  .pin-inner img.mini-img{position:absolute;inset:-2px;width:30px;height:30px;border-radius:50%;object-fit:cover;}
+  .pin-inner img.mini-img{position:absolute;inset:-2px;width:calc(var(--sz,20px) + 4px);height:calc(var(--sz,20px) + 4px);border-radius:50%;object-fit:cover;}
   .pin:not(.small) .cap{display:inline}
   .pin-inner{overflow:hidden}
+  /* world 不再整体缩放后：pins 容器脱离 world 坐标流，直接铺满屏幕；区域名层同理（JS 写屏幕坐标） */
+  #pins{position:absolute;left:0;top:0;width:100%;height:0;z-index:5}
+  .world svg{pointer-events:none}
+  #districtLayer text{font-size:calc(24px * var(--dsz, 1))}
 
-  /* ---- 缩放自适应图标（--sc 由 JS 按缩放级别设置；用 .pin 前缀提高优先级，压过上面的基础规则） ---- */
-  .pin > .pin-inner{transform:scale(var(--sc,1));transform-origin:center center}
-  .pin > .pin-inner:hover{transform:scale(calc(var(--sc,1) * 1.12))}
+  /* hover 微放大（--sc 已废弃为常量，保留兼容） */
+  .pin > .pin-inner:hover{transform:scale(1.12)}
   /* 收藏星标 */
   .pin .fav-mark{position:absolute;right:-4px;top:-6px;width:16px;height:16px;border-radius:50%;background:#f5b301;color:#fff;font-size:10px;display:none;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25);border:1.5px solid #fff;z-index:2}
   .pin.fav .fav-mark{display:flex}
@@ -155,19 +160,8 @@
 <div class="tilebg" id="tilebg"></div>
 <div class="viewport" id="viewport">
   <div class="world" id="world">
-    <svg viewBox="0 0 1000 700" aria-label="南昌景点地图">
-      <rect width="1000" height="700" fill="transparent"/>
-      <path class="river" d="M -40 520 C 160 510, 260 470, 360 430 C 470 386, 540 360, 640 300 C 760 228, 860 190, 1040 150 L 1040 240 C 880 270, 780 300, 660 380 C 560 448, 500 470, 420 510 C 320 560, 180 590, -40 620 Z"/>
-      <rect class="block" x="120" y="150" width="150" height="90" rx="14"/>
-      <rect class="block" x="420" y="110" width="170" height="110" rx="14"/>
-      <rect class="block" x="640" y="360" width="160" height="100" rx="14"/>
-      <rect class="block" x="150" y="560" width="130" height="70" rx="14"/>
-      <rect class="block" x="470" y="560" width="150" height="90" rx="14"/>
-      <path class="road" d="M 0 360 C 200 350, 380 352, 560 330 C 720 310, 850 280, 1000 250"/>
-      <path class="road" d="M 260 0 C 290 130, 320 240, 350 330 C 380 430, 420 520, 470 700"/>
-      <path class="road" d="M 620 0 C 600 120, 580 220, 570 330 C 560 440, 590 560, 640 700"/>
-      <path class="road" d="M 0 520 C 150 500, 300 505, 430 480 C 560 455, 700 460, 1000 430"/>
-      <text class="watermark" x="760" y="470">赣江</text>
+    <svg id="mapsvg" aria-label="南昌景点地图">
+      <g id="handLayer"></g>
       <g id="districtLayer"></g>
     </svg>
     <div id="pins"></div>
@@ -271,7 +265,9 @@ function fitView(){
 }
 function applyView(){
   view.s = Math.max(0.6, Math.min(5.5, view.s));
-  world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
+  // world 不再整体 scale：平移交给 transform，缩放由 layoutPins 换算屏幕坐标，
+  // 这样图标在任何缩放级别都保持固定像素大小（高德式），不会放大成巨型圆。
+  world.style.transform = `translate(${view.x}px, ${view.y}px)`;
   document.getElementById('zoominfo').textContent = zoomPercent() + '%';
   renderMapLayers();
   if (typeof repositionCard === 'function') repositionCard();
@@ -320,10 +316,11 @@ document.addEventListener('keydown', e => {
 
 /* ---------- 高德式点位分级（由 renderMapLayers 在每次缩放/平移时调用） ---------- */
 const LEVELS = {
-  // 每个类别：在什么缩放级别（view.s）下显示全部 / 显示重要点 / 聚合阈值
-  spot: { all: 2.0, star: 5, big: 8, clusterPx: 46 },
-  food: { all: 1.7, star: 3, big: 6, clusterPx: 24 },
-  stay: { all: 1.7, star: 3, big: 6, clusterPx: 24 }
+  // view.s 即“放大倍数”（1.0=全览）。spot：全览只显示重要地标；1.35 起主要点以圆点出现；
+  // 2.2 起全部散开。food/stay 同理但更早展开（数量少）。clusterPx：聚合半径（屏幕像素）。
+  spot: { minor: 1.35, all: 2.2, clusterPx: 44 },
+  food: { minor: 1.3, all: 1.9, clusterPx: 30 },
+  stay: { minor: 1.3, all: 1.9, clusterPx: 30 }
 };
 const favSet = new Set(JSON.parse(localStorage.getItem('tour_favs') || '[]'));
 function saveFav(){ localStorage.setItem('tour_favs', JSON.stringify([...favSet])); }
@@ -333,7 +330,6 @@ function pinScale(s){ // 高德式：全览最小、放大渐大，但上限克�
 function layoutPins(level, sxOf, syOf){
   const g = document.getElementById('pins');
   const cfg = LEVELS[kind] || LEVELS.spot;
-  const sc = pinScale(level);
   // 清理旧聚合
   g.querySelectorAll('.cluster').forEach(n => n.remove());
   const pins = [...g.querySelectorAll('.pin')];
@@ -344,56 +340,62 @@ function layoutPins(level, sxOf, syOf){
     const imp = el.dataset.imp === '1';
     const big = parseFloat(el.dataset.size || '1');   // 1=主要, 0=小
     el.classList.toggle('fav', fav);
-    const small = (big < 0.8) || (level < cfg.star);
-    el.classList.toggle('small', small && !fav);
-    if (fav) el.classList.remove('small');
-    // 显示规则：放大到 all 以上→全部；否则只显示重要点；收藏点永远显示
-    const visible = fav
-      || level >= cfg.all                      // 放大到阈值以上：全部显示
-      || (level >= cfg.star && big >= 0.8)     // 中距离：主要点
-      || (level >= 0.85 && imp);               // 全览：重要地标始终在；再远才收进气泡
+    // 高德式显示规则（level=view.s，1.0=全览）：
+    //  - 收藏点：任何缩放都显示（除非被聚进气泡）
+    //  - 重要地标(imp)：全览就显示
+    //  - 主要点(big>=0.8)：放大到 minor 阈值起以圆点出现
+    //  - 次要点：放大到 all 阈值起才出现
+    const tier = fav ? 'fav' : imp ? 'land' : big >= 0.8 ? 'major' : 'minor';
+    const visible = tier === 'fav' || tier === 'land'
+      || (tier === 'major' && level >= cfg.minor)
+      || (tier === 'minor' && level >= cfg.all);
     el.style.display = visible ? '' : 'none';
     if (!visible) return;
     const wx = parseFloat(el.dataset.wx), wy = parseFloat(el.dataset.wy);
-    el.style.left = wx + 'px'; el.style.top = wy + 'px';
-    const sz = Math.max(24, Math.min(40, 24 + (level - 0.9) * 5));   // 24~40px 连续变化
-    el.style.setProperty('--sz', sz.toFixed(1) + 'px');
-    el.style.setProperty('--sc', (fav ? sc * 1.12 : sc).toFixed(3));
+    // 屏幕坐标定位（world 不再整体缩放，pin 直接落在屏幕上 → 图标固定像素）
+    el.style.left = sxOf(wx) + 'px'; el.style.top = syOf(wy) + 'px';
+    // 尺寸按“层级”给固定值（不随缩放无限变大）：收藏略大、地标标准、主要点稍小、次要点最小
+    const sz = tier === 'fav' ? 26 : tier === 'land' ? 22 : tier === 'major' ? 18 : 14;
+    el.classList.toggle('small', tier === 'minor');
+    el.style.setProperty('--sz', sz + 'px');
     el.style.setProperty('--dx', '0px'); el.style.setProperty('--dy', '0px');
-    shown.push({ el, key, fav, sx: sxOf(wx), sy: syOf(wy), r: (fav ? 14 : small ? 7 : 13) * sc });
+    shown.push({ el, key, fav, tier, sx: sxOf(wx), sy: syOf(wy), r: sz / 2 + 2 });
   });
-  // 收藏点在全览时如果互相太近 → 合并成气泡（高德：缩小到一定程度，收藏的图标也会合并）
-  if (level < 1.15) {
-    const pts = shown.filter(x => !x.fav && !(x.el.dataset.imp==='1' || parseFloat(x.el.dataset.size||'1')>=0.8));   // 收藏与地标不聚合
+  // 高德式聚合：未放大到 all 之前，屏幕距离小于 clusterPx 的点合并成带数字的气泡。
+  // 收藏点也参与聚合（用户要求：缩太小后收藏点也要合并成一个），但重要地标不参与。
+  if (level < cfg.all) {
+    const pts = shown.filter(x => x.tier !== 'land');
     const used = new Set();
     const clusters = [];
     pts.forEach((f, i) => {
       if (used.has(i)) return;
       const grp = [f]; used.add(i);
-      for (let j = i + 1; j < pts.length; j++) {
-        if (used.has(j)) continue;
-        if (Math.hypot(pts[j].sx - f.sx, pts[j].sy - f.sy) < cfg.clusterPx) { grp.push(pts[j]); used.add(j); }
+      let grow = true;
+      while (grow) {           // 简单贪心扩散：把半径内的都吸进来
+        grow = false;
+        for (let j = 0; j < pts.length; j++) {
+          if (used.has(j)) continue;
+          for (const m of grp) {
+            if (Math.hypot(pts[j].sx - m.sx, pts[j].sy - m.sy) < cfg.clusterPx) { grp.push(pts[j]); used.add(j); grow = true; break; }
+          }
+        }
       }
       if (grp.length > 1) clusters.push(grp);
     });
-    if (clusters.length) {
-      clusters.forEach(grp => {
-        const cx = grp.reduce((a, b) => a + b.sx, 0) / grp.length;
-        const cy = grp.reduce((a, b) => a + b.sy, 0) / grp.length;
-        const c = document.createElement('div');
-        c.className = 'cluster fav'; c.style.left = cx + 'px'; c.style.top = cy + 'px';
-        const anyFav = grp.some(x=>x.fav);
-        c.innerHTML = '<div class="cluster-inner">' + (anyFav?'★ ':'') + grp.length + '</div>';
-        c.addEventListener('click', ev => {
-          ev.stopPropagation();
-          zoomAt(cx, cy, 2.2);   // 点气泡 → 放大到能看到这些收藏点
-        });
-        g.appendChild(c);
-        grp.forEach(x => { x.el.style.display = 'none'; });
-      });
-    }
+    clusters.forEach(grp => {
+      const cx = grp.reduce((a, b) => a + b.sx, 0) / grp.length;
+      const cy = grp.reduce((a, b) => a + b.sy, 0) / grp.length;
+      const anyFav = grp.some(x => x.fav);
+      const c = document.createElement('div');
+      c.className = 'cluster' + (anyFav ? ' fav' : '');
+      c.style.left = cx + 'px'; c.style.top = cy + 'px';
+      c.innerHTML = '<div class="cluster-inner">' + (anyFav ? '★' : '') + grp.length + '</div>';
+      c.addEventListener('click', ev => { ev.stopPropagation(); zoomAt(cx, cy, 1.9); });
+      g.appendChild(c);
+      grp.forEach(x => { x.el.style.display = 'none'; });
+    });
   }
-  // 缩小状态下：给可见点加轻微防重叠（保持原来的推挤，但不隐藏带名字的重要点）
+  // 剩余可见点的轻量防重叠推挤（只在不拥挤时微调，避免乱跳）
   const placed = [];
   shown.filter(x => x.el.style.display !== 'none').forEach(it => {
     let dx = 0, dy = 0;
@@ -468,6 +470,8 @@ function renderMapLayers(){ /* 高德瓦片底图（style=8 轻量路网）+ 视
   // 2) 点位：高德式缩放分级 —— 近大远小、层级显示/隐藏、收藏常显、远距离聚合
   layoutPins(level, sxOf, syOf);
   // 3) 区域名：缩小时显示，放大时隐藏
+  renderDistricts();
+  if (typeof renderHand === 'function') renderHand();
   const dl = document.getElementById('districtLayer');
   if (dl) {
     const showD = level < 1.9;
@@ -505,8 +509,43 @@ async function load(){
 /* 区域名（缩小时显示） */
 const DISTRICTS = [['东湖区',115.91,28.69],['红谷滩区',115.83,28.66],['西湖区',115.89,28.655],['青山湖区',115.96,28.70],['新建区',115.78,28.73],['经开区',115.84,28.76]];
 function renderDistricts(){
+  // 区域名直接写屏幕坐标（world 不再整体缩放）；字号随缩放轻微变化
   const g = document.getElementById('districtLayer'); if (!g) return;
-  g.innerHTML = DISTRICTS.map(([n,lng,lat]) => { const [x,y] = project(lng,lat); return `<text class="district-name" x="${x}" y="${y}">${n}</text>`; }).join('');
+  const s = view.s, W = window.innerWidth, H = window.innerHeight;
+  g.innerHTML = DISTRICTS.map(([n,lng,lat]) => {
+    const [wx, wy] = project(lng,lat);
+    const x = wx * s + view.x, y = wy * s + view.y;
+    if (x < -60 || x > W + 60 || y < -40 || y > H + 40) return '';
+    const fs = Math.max(13, Math.min(26, 15 * (0.75 + s * 0.18)));
+    return `<text class="district-name" x="${x.toFixed(1)}" y="${y.toFixed(1)}" style="font-size:${fs.toFixed(1)}px">${n}</text>`;
+  }).join('');
+}
+
+/* 手绘底图兜底（断网/瓦片失败时可见）：按当前 view 重画到全屏 SVG */
+const HAND_RIVER = "M -40 520 C 160 510, 260 470, 360 430 C 470 386, 540 360, 640 300 C 760 228, 860 190, 1040 150 L 1040 240 C 880 270, 780 300, 660 380 C 560 448, 500 470, 420 510 C 320 560, 180 590, -40 620 Z";
+const HAND_BLOCKS = [[120,150,150,90],[420,110,170,110],[640,360,160,100],[150,560,130,70],[470,560,150,90]];
+const HAND_ROADS = [
+  "M 0 360 C 200 350, 380 352, 560 330 C 720 310, 850 280, 1000 250",
+  "M 260 0 C 290 130, 320 240, 350 330 C 380 430, 420 520, 470 700",
+  "M 620 0 C 600 120, 580 220, 570 330 C 560 440, 590 560, 640 700",
+  "M 0 520 C 150 500, 300 505, 430 480 C 560 455, 700 460, 1000 430"
+];
+function renderHand(){
+  const svg = document.getElementById('mapsvg'); if (!svg) return;
+  const W = window.innerWidth, H = window.innerHeight;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const g = document.getElementById('handLayer'); if (!g) return;
+  const s = view.s, tx = view.x, ty = view.y;
+  const tf = p => p.split(/([MLCZz])/).map(seg => {
+    const nums = seg.trim().match(/-?\d+(\.\d+)?/g); if (!nums) return seg;
+    let out = '', i = 0;
+    while (i < nums.length) { const x = (+nums[i]) * s + tx, y = (+nums[i+1]) * s + ty; out += `${x.toFixed(1)},${y.toFixed(1)} `; i += 2; }
+    return out.trim();
+  }).join(' ');
+  const blocks = HAND_BLOCKS.map(([x,y,w,h]) => `<rect class="block" x="${(x*s+tx).toFixed(1)}" y="${(y*s+ty).toFixed(1)}" width="${(w*s).toFixed(1)}" height="${(h*s).toFixed(1)}" rx="14"/>`).join('');
+  const roads = HAND_ROADS.map(d => `<path class="road" d="${tf(d)}"/>`).join('');
+  const wm = `<text class="watermark" x="${(760*s+tx).toFixed(1)}" y="${(470*s+ty).toFixed(1)}" style="font-size:${Math.max(14,26*s*0.6).toFixed(1)}px">赣江</text>`;
+  g.innerHTML = `<path class="river" d="${tf(HAND_RIVER)}"/>${blocks}${roads}${wm}`;
 }
 
 /* ---------- 点位渲染（屏幕坐标，世界坐标系内） ---------- */
@@ -536,7 +575,8 @@ function renderPins(){
     const el = document.createElement('div');
     // 重要点：有「看点/评分高/属于主景区」；次要点放大后才展开为小圆点
     const raw = it.raw || {};
-    const important = (kind === 'spot') ? (raw.highlights && /滕王阁|博物馆|纪念馆|摩天轮/.test(raw.name || '')) : true;
+    // 地标判定：名称匹配核心景点（不依赖 highlights，避免数据缺字段导致全览一个都不显示）
+    const important = (kind === 'spot') ? /滕王阁|博物馆|纪念馆|摩天轮/.test(raw.name || '') : true;
     // 重要度：滕王阁等主景区 1.2；有看点/评分的 1；其余 0.8（放大后才以圆点出现）
     const sizeVal = kind === 'spot'
       ? (/滕王阁|八一|博物馆|摩天轮/.test(raw.name || '') ? 1.2 : (raw.highlights ? 1 : 0.8))
@@ -576,8 +616,8 @@ function renderEvents(){
 
 /* ---------- 小卡片：屏幕坐标 = 世界坐标 → 屏幕（读实际渲染矩阵） ---------- */
 function worldToScreen(wx, wy){
-  const m = world.getBoundingClientRect();
-  return { x: m.left + wx * (m.width / 1000), y: m.top + wy * (m.height / 700) };
+  // world 不再整体缩放：直接用 view 变换算屏幕坐标（与 pin 定位一致）
+  return { x: wx * view.s + view.x, y: wy * view.s + view.y };
 }
 function repositionCard(){
   if (!currentKey) return;
