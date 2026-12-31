@@ -43,12 +43,12 @@
 
   /* ---- 点位：全部用屏幕坐标（world 内的绝对定位），鼠标移上去只做轻微放大，绝不位移跳变 ---- */
   .pin{position:absolute;width:0;height:0;transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px));z-index:5;transition:transform .18s ease}
-  .pin-inner{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;cursor:pointer;border:3px solid #fff;box-shadow:0 4px 14px rgba(181,68,46,.35);transition:transform .2s var(--spring),background .2s,box-shadow .2s;will-change:transform}
+  .pin-inner{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;border:3px solid #fff;box-shadow:0 4px 14px rgba(181,68,46,.35);transition:transform .2s var(--spring),background .2s,box-shadow .2s;will-change:transform}
   .pin-inner:hover{background:#d95a3e;box-shadow:0 8px 22px rgba(181,68,46,.45)}
   .pin-inner .cap{pointer-events:none;white-space:nowrap}
-  .pin .ring{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;border:2px solid rgba(181,68,46,.5);animation:ring 2.6s ease-out infinite;pointer-events:none}
+  .pin .ring{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;border:2px solid rgba(181,68,46,.5);animation:ring 2.6s ease-out infinite;pointer-events:none}
   @keyframes ring{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.3);opacity:0}}
-  .pin .note{position:absolute;left:50%;top:-34px;transform:translateX(-50%);white-space:nowrap;font-size:11px;color:var(--ink-2);background:rgba(255,255,255,.92);padding:2px 8px;border-radius:999px;border:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .2s;font-weight:500}
+  .pin .note{position:absolute;left:50%;top:-26px;transform:translateX(-50%);white-space:nowrap;font-size:10.5px;color:var(--ink-2);background:rgba(255,255,255,.92);padding:2px 7px;border-radius:999px;border:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .2s;font-weight:500}
   .pin-inner:hover+.note,.pin:hover .note{opacity:1}
   /* "Q弹"出现：缩放 0 → 1.18 → 1，带弹簧回弹；用 CSS 变量 --i 做错峰 */
   .pin.pop{animation:pop .62s var(--spring) both;animation-delay:calc(var(--i) * 55ms)}
@@ -115,14 +115,14 @@
 
   .district-name{font-size:24px;fill:#7d7466;font-weight:600;letter-spacing:6px;opacity:.75;pointer-events:none;transition:opacity .3s}
   .district-name.hide{opacity:0}
-  .pin.small .pin-inner{width:20px;height:20px;left:-10px;top:-10px;font-size:0;border-width:2px}
+  .pin.small .pin-inner{width:14px;height:14px;left:-7px;top:-7px;font-size:0;border-width:2px}
   .pin.small .ring{display:none}.pin.small .note{display:none}
-  .pin:not(.small) .pin-inner{width:38px;height:38px;left:-19px;top:-19px}
+  .pin:not(.small) .pin-inner{width:26px;height:26px;left:-13px;top:-13px}
   .pin.small .mini-img{width:20px;height:20px;border-radius:50%;object-fit:cover;display:block}
   .pin-inner .mini-img{display:none}
-  .pin.small .pin-inner .cap{display:none}
-  .pin.small .pin-inner .mini-img{display:block}
-  .pin-inner img.mini-img{position:absolute;inset:-3px;width:44px;height:44px;border-radius:50%;object-fit:cover;}
+  .pin.small:not(.fav) .pin-inner .cap{display:none}
+  .pin.small:not(.fav) .pin-inner .mini-img{display:block}
+  .pin-inner img.mini-img{position:absolute;inset:-2px;width:30px;height:30px;border-radius:50%;object-fit:cover;}
   .pin:not(.small) .cap{display:inline}
   .pin-inner{overflow:hidden}
 
@@ -135,7 +135,7 @@
   .pin.fav .ring{border-color:rgba(245,179,1,.6)}
   /* 聚合气泡 */
   .cluster{position:absolute;z-index:6;transform:translate(-50%,-50%);cursor:pointer;transition:transform .2s var(--spring)}
-  .cluster-inner{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.96);border:2px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(31,36,48,.22);transition:transform .2s var(--spring)}
+  .cluster-inner{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.96);border:2px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(31,36,48,.22);transition:transform .2s var(--spring)}
   .cluster:hover .cluster-inner{transform:scale(1.12)}
   .cluster.fav .cluster-inner{border-color:#f5b301;color:#b07b00}
   /* 卡片里的收藏按钮 */
@@ -322,13 +322,13 @@ document.addEventListener('keydown', e => {
 const LEVELS = {
   // 每个类别：在什么缩放级别（view.s）下显示全部 / 显示重要点 / 聚合阈值
   spot: { all: 2.0, star: 5, big: 8, clusterPx: 46 },
-  food: { all: 1.7, star: 3, big: 6, clusterPx: 46 },
-  stay: { all: 1.7, star: 3, big: 6, clusterPx: 46 }
+  food: { all: 1.7, star: 3, big: 6, clusterPx: 24 },
+  stay: { all: 1.7, star: 3, big: 6, clusterPx: 24 }
 };
 const favSet = new Set(JSON.parse(localStorage.getItem('tour_favs') || '[]'));
 function saveFav(){ localStorage.setItem('tour_favs', JSON.stringify([...favSet])); }
-function pinScale(s){ // 缩小时小、放大时大：0.78 ~ 1.28
-  return Math.max(0.78, Math.min(1.28, 0.74 + s * 0.16));
+function pinScale(s){ // 高德式：全览最小、放大渐大，但上限克制
+  return Math.max(0.95, Math.min(1.30, 0.90 + s * 0.075));
 }
 function layoutPins(level, sxOf, syOf){
   const g = document.getElementById('pins');
@@ -346,40 +346,42 @@ function layoutPins(level, sxOf, syOf){
     el.classList.toggle('fav', fav);
     const small = (big < 0.8) || (level < cfg.star);
     el.classList.toggle('small', small && !fav);
+    if (fav) el.classList.remove('small');
     // 显示规则：放大到 all 以上→全部；否则只显示重要点；收藏点永远显示
     const visible = fav
       || level >= cfg.all                      // 放大到阈值以上：全部显示
       || (level >= cfg.star && big >= 0.8)     // 中距离：主要点
-      || (level >= 0.9 && imp);                // 全览：只有重要地标；更远则连重要点也收起（只剩收藏）
+      || (level >= 0.85 && imp);               // 全览：重要地标始终在；再远才收进气泡
     el.style.display = visible ? '' : 'none';
     if (!visible) return;
     const wx = parseFloat(el.dataset.wx), wy = parseFloat(el.dataset.wy);
     el.style.left = wx + 'px'; el.style.top = wy + 'px';
-    el.style.setProperty('--sc', (fav ? sc * 1.06 : sc).toFixed(3));
+    el.style.setProperty('--sc', (fav ? sc * 1.12 : sc).toFixed(3));
     el.style.setProperty('--dx', '0px'); el.style.setProperty('--dy', '0px');
-    shown.push({ el, key, fav, sx: sxOf(wx), sy: syOf(wy), r: (fav ? 20 : small ? 10 : 17) * sc });
+    shown.push({ el, key, fav, sx: sxOf(wx), sy: syOf(wy), r: (fav ? 14 : small ? 7 : 13) * sc });
   });
   // 收藏点在全览时如果互相太近 → 合并成气泡（高德：缩小到一定程度，收藏的图标也会合并）
-  if (level < 1.35) {
-    const favs = shown.filter(x => x.fav);
-    if (favs.length > 1) {
-      const used = new Set();
-      const clusters = [];
-      favs.forEach((f, i) => {
-        if (used.has(i)) return;
-        const grp = [f]; used.add(i);
-        for (let j = i + 1; j < favs.length; j++) {
-          if (used.has(j)) continue;
-          if (Math.hypot(favs[j].sx - f.sx, favs[j].sy - f.sy) < cfg.clusterPx) { grp.push(favs[j]); used.add(j); }
-        }
-        if (grp.length > 1) clusters.push(grp);
-      });
+  if (level < 1.15) {
+    const pts = shown.filter(x => !x.fav && !(x.el.dataset.imp==='1' || parseFloat(x.el.dataset.size||'1')>=0.8));   // 收藏与地标不聚合
+    const used = new Set();
+    const clusters = [];
+    pts.forEach((f, i) => {
+      if (used.has(i)) return;
+      const grp = [f]; used.add(i);
+      for (let j = i + 1; j < pts.length; j++) {
+        if (used.has(j)) continue;
+        if (Math.hypot(pts[j].sx - f.sx, pts[j].sy - f.sy) < cfg.clusterPx) { grp.push(pts[j]); used.add(j); }
+      }
+      if (grp.length > 1) clusters.push(grp);
+    });
+    if (clusters.length) {
       clusters.forEach(grp => {
         const cx = grp.reduce((a, b) => a + b.sx, 0) / grp.length;
         const cy = grp.reduce((a, b) => a + b.sy, 0) / grp.length;
         const c = document.createElement('div');
         c.className = 'cluster fav'; c.style.left = cx + 'px'; c.style.top = cy + 'px';
-        c.innerHTML = '<div class="cluster-inner">★ ' + grp.length + '</div>';
+        const anyFav = grp.some(x=>x.fav);
+        c.innerHTML = '<div class="cluster-inner">' + (anyFav?'★ ':'') + grp.length + '</div>';
         c.addEventListener('click', ev => {
           ev.stopPropagation();
           zoomAt(cx, cy, 2.2);   // 点气泡 → 放大到能看到这些收藏点
