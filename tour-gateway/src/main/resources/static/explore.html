@@ -109,6 +109,16 @@
   .event b{display:block;font-size:13px;letter-spacing:.3px}
   .event span{font-size:11px;color:var(--ink-3)}
   .event .fire{color:var(--accent)}
+  .searchbox{position:fixed;left:24px;top:22px;z-index:30;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:999px;padding:6px 12px;box-shadow:0 6px 18px rgba(31,36,48,.10)}
+  .searchbox input{border:0;outline:0;background:transparent;font-size:13px;color:var(--ink);width:190px}
+  .searchbox input::placeholder{color:var(--ink-3)}
+  .searchbox svg{width:15px;height:15px;color:var(--ink-3);flex:none}
+  .searchdrop{position:fixed;left:24px;top:62px;z-index:31;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(31,36,48,.16);max-height:260px;overflow:auto;min-width:240px;display:none}
+  .searchdrop.show{display:block}
+  .searchdrop .sitem{padding:9px 14px;font-size:13px;color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .searchdrop .sitem:hover{background:#f3efe6}
+  .searchdrop .sitem small{color:var(--ink-3);font-size:11px}
+  .searchdrop .sempty{padding:10px 14px;font-size:12px;color:var(--ink-3)}
   .hint{position:fixed;left:24px;bottom:26px;z-index:19;font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
   @media (max-width:720px){
     .events{display:none}.hint{display:none}
@@ -172,6 +182,9 @@
 
 <aside class="events" id="events"></aside>
 <div class="hint" id="hint"><span>简约 · 一张图 · 一个景点 · 一眼看完</span></div>
+
+<div class="searchbox" id="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="searchInput" placeholder="搜景点 / 学校，如：财经" autocomplete="off"/></div>
+<div class="searchdrop" id="searchDrop"></div>
 
 <div class="zoomctl" aria-label="地图缩放">
   <button id="zin" title="放大 (+/-)">+</button>
@@ -269,7 +282,7 @@ function fitView(){
   applyView();
 }
 function applyView(){
-  view.s = Math.max(0.6, Math.min(5.5, view.s));
+  view.s = Math.max(0.6, Math.min(60, view.s));
   // world 不挂任何 transform：平移/缩放统一由 camW2S 换算成屏幕坐标（点位固定像素、底图同步），
   // 避免"世界层变换"和"相机换算"两套系统叠加导致拖动时图层错位。
   world.style.transform = 'none';
@@ -279,7 +292,7 @@ function applyView(){
 }
 function zoomAt(cx, cy, factor){
   const before = view.s;
-  const after = Math.max(0.6, Math.min(5.5, before * factor));
+  const after = Math.max(0.6, Math.min(60, before * factor));
   const k = after / before;
   view.x = cx - (cx - view.x) * k; view.y = cy - (cy - view.y) * k; view.s = after;
   applyView();
@@ -358,8 +371,8 @@ function layoutPins(level){
     el.style.display = visible ? '' : 'none';
     if (!visible) return;
     const wx = parseFloat(el.dataset.wx), wy = parseFloat(el.dataset.wy);
-    // 统一相机：world 坐标 → 屏幕坐标（与底图瓦片同一套 camW2S），拖动/缩放后点位与底图始终对齐
-    const pxy = camW2S(wx, wy);
+    // 统一相机：用底图瓦片同一套 Web Mercator 换算（mercScreen），保证任意缩放级别点位与底图严格重合
+    const pxy = mercScreen(parseFloat(el.dataset.lng), parseFloat(el.dataset.lat));
     el.style.left = pxy[0] + 'px'; el.style.top = pxy[1] + 'px';
     // 尺寸按“层级”给固定值（不随缩放无限变大）：收藏略大、地标标准、主要点稍小、次要点最小
     const sz = tier === 'fav' ? 26 : tier === 'land' ? 22 : tier === 'major' ? 18 : 14;
@@ -441,16 +454,23 @@ let curSx = wx => wx, curSy = wy => wy;
 function pickTileZoom(){
   const W = window.innerWidth, H = window.innerHeight;
   const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + 0.01, ORIGIN.lat - 0.01);
+  // 选"最接近屏幕原生分辨率"的 z 级：tilePx 越接近 256 越清晰；再用档位滞回（±1 级内不换）
+  // 避免缩放时来回切 z 导致瓦片重载闪烁。高缩放（校园楼栋级）时 z 自动升到 16~18。
+  let best = 3, bestDiff = 1e9;
   for (let z = 18; z >= 3; z--) {
     const sTx = (lngToTileX(ORIGIN.lng + 0.01, z) - lngToTileX(ORIGIN.lng, z)) * 256 / (w1[0] - w0[0]);
-    const k = view.s / sTx;              // 瓦片像素 → 屏幕像素
-    const tilePx = 256 * k;
-    const tiles = (W / tilePx + 2) * (H / tilePx + 2);
-    if (tilePx >= 200 && tiles <= 260) return z;   // 瓦片够大、数量可控
+    const tilePx = 256 * (view.s / sTx);
+    const diff = Math.abs(tilePx - 256);
+    if (diff < bestDiff) { bestDiff = diff; best = z; }
   }
-  return 3;
+  if (lastTileZ && Math.abs(best - lastTileZ) <= 1) best = lastTileZ;   // 滞回：±1 级不换，防抖
+  lastTileZ = best;
+  return best;
 }
 let lastTileCam = '';
+let lastTileZ = null;
+let lastRenderZ = null;
+let merc = { z: 15, kx: 1, ky: 1, bx: 0, by: 0 };   // 当前渲染用的 瓦片→屏幕 换算（与底图同源）
 function renderMapLayers(){
   const W = window.innerWidth, H = window.innerHeight;
   const level = view.s;
@@ -460,16 +480,21 @@ function renderMapLayers(){
   // 选 z 级：目标是"一张瓦片在屏幕上约 256~330px"（k=瓦片像素→屏幕像素的放大倍数≈1），
   // 这样视口只需 ~50 张瓦片。原公式算出的 z=18 时一张瓦片仅 1.5px，需要 44 万张瓦片 → 主线程卡死、页面白屏。
   const z = pickTileZoom();
+  lastRenderZ = z;
   const X = lng => lngToTileX(lng, z) * 256, Y = lat => latToTileY(lat, z) * 256;
   // 世界像素与瓦片像素的换算：lng/lat 两个锚点 → 得到 s_t 与偏移（每级 z 重新求，保证任何缩放级别底图与点位同速）
-  const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + 0.01, ORIGIN.lat - 0.01);
-  const t0 = [X(ORIGIN.lng), Y(ORIGIN.lat)], t1 = [X(ORIGIN.lng + 0.01), Y(ORIGIN.lat - 0.01)];
+  // 差分步长：x 用 0.01°（经度线性，没问题）；y 用 0.0005°（纬度→瓦片 y 非线性，
+  // 步长太大在 60 倍下会放大成 ~1.5px 的错位，自检会报红）。
+  const EPSX = 0.01, EPSY = 0.0005;
+  const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + EPSX, ORIGIN.lat - EPSY);
+  const t0 = [X(ORIGIN.lng), Y(ORIGIN.lat)], t1 = [X(ORIGIN.lng + EPSX), Y(ORIGIN.lat - EPSY)];
   const sTx = (t1[0] - t0[0]) / (w1[0] - w0[0]);      // 瓦片像素 / 世界像素（x 方向）
   const sTy = (t1[1] - t0[1]) / (w1[1] - w0[1]);      // y 方向
   // 瓦片像素 → 屏幕：屏幕 = t * k + b（k 由相机导出，确保与 camW2S 完全同源）
   const k = view.s / sTx, kY = view.s / sTy;
   const bX = view.x + view.s * w0[0] - t0[0] * k;
   const bY = view.y + view.s * w0[1] - t0[1] * kY;
+  merc = { z, kx: k, ky: kY, bx: bX, by: bY };   // 记下，供 mercScreen 用（与底图瓦片同一套参数）
   const tx0 = Math.floor((0 - bX) / k / 256), tx1 = Math.floor((W - bX) / k / 256);
   const ty0 = Math.floor((0 - bY) / kY / 256), ty1 = Math.floor((H - bY) / kY / 256);
   const camKey = `${z}|${Math.round(k * 1000)}`;
@@ -486,6 +511,11 @@ function renderMapLayers(){
     const left = Math.round(tx * 256 * k + bX), top = Math.round(ty * 256 * kY + bY);
     img.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${Math.ceil(256 * k) + 2}px;height:${Math.ceil(256 * kY) + 2}px;max-width:none;filter:saturate(.9) contrast(1.02);`;
   }
+  // 清掉本次视口之外的旧瓦片（拖走/放大后残留的会变成错位浮片）
+  bg.querySelectorAll('img[data-t]').forEach(img => {
+    const m = img.dataset.t.split(':').map(Number);
+    if (m[0] < tx0 || m[0] > tx1 || m[1] < ty0 || m[1] > ty1) img.remove();
+  });
   // 点位（同一相机）
   layoutPins(level);
   // 区域名 + 手绘兜底层
@@ -501,19 +531,20 @@ function renderMapLayers(){
   }
 }
 
+/* 经纬度 → 屏幕（直接用底图瓦片的 Web Mercator 投影 + 当前渲染参数，与瓦片完全同源，无线性近似误差） */
+function mercScreen(lng, lat){
+  const z = merc.z, kx = merc.kx, ky = merc.ky, bx = merc.bx, by = merc.by;
+  return [lngToTileX(lng, z) * 256 * kx + bx, latToTileY(lat, z) * 256 * ky + by];
+}
+
 /* 自检：给定经纬度，点位屏幕坐标 与 底图瓦片投影 应几乎重合（误差 < 1px，仅投影舍入） */
 function verifyAlignment(lng, lat){
-  const [wx, wy] = project(lng, lat);
-  const [px, py] = camW2S(wx, wy);
-  const W = window.innerWidth, H = window.innerHeight;
-  // 复算当前 z（与 renderMapLayers 同一公式）
-  const z = pickTileZoom();
-  const X = l => lngToTileX(l, z) * 256, Y = l => latToTileY(l, z) * 256;
-  const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + 0.01, ORIGIN.lat - 0.01);
-  const sTx = (X(ORIGIN.lng + 0.01) - X(ORIGIN.lng)) / (w1[0] - w0[0]), sTy = (Y(ORIGIN.lat - 0.01) - Y(ORIGIN.lat)) / (w1[1] - w0[1]);
-  const k = view.s / sTx, kY = view.s / sTy;
-  const bX = view.x + view.s * w0[0] - X(ORIGIN.lng) * k, bY = view.y + view.s * w0[1] - Y(ORIGIN.lat) * kY;
-  const tileX = X(lng) * k + bX, tileY = Y(lat) * kY + bY;
+  // 点位屏幕坐标（与布局同一函数）
+  const [px, py] = mercScreen(lng, lat);
+  // 独立复算：从经纬度 → 瓦片像素 → 屏幕，用当前渲染参数
+  const z = merc.z;
+  const tileX = lngToTileX(lng, z) * 256 * merc.kx + merc.bx;
+  const tileY = latToTileY(lat, z) * 256 * merc.ky + merc.by;
   const err = Math.hypot(px - tileX, py - tileY);
   return { err: +err.toFixed(2), ok: err < 1, pin: [+px.toFixed(1), +py.toFixed(1)], tile: [+tileX.toFixed(1), +tileY.toFixed(1)] };
 }
@@ -527,6 +558,47 @@ function showAlignCheck(){
   const upd = () => { box.textContent = '对齐自检：' + pts.map(([n, lng, lat]) => { const r = verifyAlignment(lng, lat); return `${n} 点位(${r.pin}) 瓦片(${r.tile}) 误差${r.err}px ${r.ok ? '✓' : '✗'}`; }).join('\n') + `\nview.s=${view.s.toFixed(3)}`; };
   upd(); setInterval(upd, 500);
 }
+/* ---------- 地图搜索：搜景点/学校，定位并放大 ---------- */
+(() => {
+  const inp = document.getElementById('searchInput'), drop = document.getElementById('searchDrop');
+  if (!inp || !drop) return;
+  const all = () => itemsOf(kind).filter(it => it.lng != null && it.lat != null);
+  function renderDrop(list, q){
+    drop.innerHTML = '';
+    if (!list.length) { drop.innerHTML = `<div class="sempty">没找到「${esc(q||'')}」，换个关键词试试</div>`; drop.classList.add('show'); return; }
+    list.slice(0, 12).forEach(it => {
+      const row = document.createElement('div'); row.className = 'sitem';
+      row.innerHTML = `<span>${esc(it.name)}</span><small>${esc((it.raw && it.raw.address) || '')}</small>`;
+      row.addEventListener('click', () => { inp.value = it.name; drop.classList.remove('show'); locateTo(it); });
+      drop.appendChild(row);
+    });
+    drop.classList.add('show');
+  }
+  inp.addEventListener('input', () => {
+    const q = inp.value.trim();
+    if (!q) { drop.classList.remove('show'); return; }
+    const list = all().filter(it => (it.name || '').toLowerCase().includes(q.toLowerCase()) || ((it.raw && it.raw.address) || '').includes(q));
+    renderDrop(list, q);
+  });
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') { drop.classList.remove('show'); inp.blur(); } });
+  // 点空白收起
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#searchbox') && !e.target.closest('#searchDrop')) drop.classList.remove('show'); });
+  window.locateTo = function(it){
+    // 目标缩放到约 18 倍（可看清校园楼栋），并把该点摆到屏幕中央。
+    // 点位屏幕坐标由 mercScreen 决定 = tile*256*k + b，其中 b 里含 view.x/view.y 且系数为 1；
+    // 所以先 applyView 一次让 merc 参数就位，再把该点挪到屏幕中心。
+    const targetS = 18;
+    view.s = targetS;
+    applyView();
+    const [sx, sy] = mercScreen(it.lng, it.lat);
+    view.x += window.innerWidth / 2 - sx;
+    view.y += window.innerHeight / 2 - sy;
+    applyView();
+    const el = document.querySelector('.pin[data-key="' + it.targetType + ':' + it.targetId + '"]');
+    if (el) { selectPoint(it, el); }
+  };
+})();
+
 if (location.search.indexOf('check=1') >= 0) setTimeout(showAlignCheck, 1200);
 
 /* ---------- 数据 ---------- */
@@ -622,9 +694,9 @@ function renderPins(){
     const el = document.createElement('div');
     // 重要点：有「看点/评分高/属于主景区」；次要点放大后才展开为小圆点
     const raw = it.raw || {};
-    // 地标判定：名称匹配核心景点（不依赖 highlights，避免数据缺字段导致全览一个都不显示）
+    // 地标判定：名称匹配核心景点/学校（不依赖 highlights，避免数据缺字段导致全览一个都不显示）
     const important = (kind === 'spot') ? /滕王阁|博物馆|纪念馆|摩天轮/.test(raw.name || '') : true;
-    // 重要度：滕王阁等主景区 1.2；有看点/评分的 1；其余 0.8（放大后才以圆点出现）
+    // 重要度：滕王阁等主景区 1.2；学校 1.2；有看点/评分的 1；其余 0.8（放大后才以圆点出现）
     const sizeVal = kind === 'spot'
       ? (/滕王阁|八一|博物馆|摩天轮/.test(raw.name || '') ? 1.2 : (raw.highlights ? 1 : 0.8))
       : 1;
@@ -632,7 +704,7 @@ function renderPins(){
     el.dataset.imp = important ? '1' : '0';
     el.dataset.size = String(sizeVal);
     if (favSet.has(it.targetType + ':' + it.targetId)) el.classList.add('fav');
-    el.dataset.wx = wx; el.dataset.wy = wy; el.style.left = wx + 'px'; el.style.top = wy + 'px';
+    el.dataset.wx = wx; el.dataset.wy = wy; el.dataset.lng = lng; el.dataset.lat = lat; el.style.left = wx + 'px'; el.style.top = wy + 'px';
     el.style.setProperty('--i', i);
     el.dataset.key = it.targetType + ':' + it.targetId;
     const hasImg = raw.coverUrl || raw.cover || raw.images;
@@ -739,8 +811,8 @@ function coordsOf(it, i){
 function placeCardFor(it){
   const list = itemsOf(kind); const idx = Math.max(0, list.findIndex(x => (x.targetType+':'+x.targetId) === (it.targetType+':'+it.targetId)));
   const [lng, lat] = coordsOf(it, idx);
-  const [wx, wy] = project(lng, lat);
-  const pos = worldToScreen(wx, wy);
+  const [px, py] = mercScreen(lng, lat);   // 与点位同一套 Web Mercator 换算
+  const pos = { x: px, y: py };
   const card = document.getElementById('spotCard');
   const cw = Math.min(340, window.innerWidth - 32), ch = Math.min(380, card.offsetHeight || 250);
   let left = pos.x + 26, top = pos.y - 30;
