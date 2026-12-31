@@ -44,7 +44,7 @@
   /* ---- 点位：全部用屏幕坐标（world 内的绝对定位），鼠标移上去只做轻微放大，绝不位移跳变 ---- */
   .pin{position:absolute;width:0;height:0;transform:translate(-50%,-50%) translate(var(--dx,0px),var(--dy,0px));z-index:5;transition:transform .18s ease}
   .pin-inner{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;cursor:pointer;border:3px solid #fff;box-shadow:0 4px 14px rgba(181,68,46,.35);transition:transform .2s var(--spring),background .2s,box-shadow .2s;will-change:transform}
-  .pin-inner:hover{transform:scale(1.18);background:#d95a3e;box-shadow:0 8px 22px rgba(181,68,46,.45)}
+  .pin-inner:hover{background:#d95a3e;box-shadow:0 8px 22px rgba(181,68,46,.45)}
   .pin-inner .cap{pointer-events:none;white-space:nowrap}
   .pin .ring{position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;border:2px solid rgba(181,68,46,.5);animation:ring 2.6s ease-out infinite;pointer-events:none}
   @keyframes ring{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.3);opacity:0}}
@@ -125,6 +125,23 @@
   .pin-inner img.mini-img{position:absolute;inset:-3px;width:44px;height:44px;border-radius:50%;object-fit:cover;}
   .pin:not(.small) .cap{display:inline}
   .pin-inner{overflow:hidden}
+
+  /* ---- 缩放自适应图标（--sc 由 JS 按缩放级别设置；用 .pin 前缀提高优先级，压过上面的基础规则） ---- */
+  .pin > .pin-inner{transform:scale(var(--sc,1));transform-origin:center center}
+  .pin > .pin-inner:hover{transform:scale(calc(var(--sc,1) * 1.12))}
+  /* 收藏星标 */
+  .pin .fav-mark{position:absolute;right:-4px;top:-6px;width:16px;height:16px;border-radius:50%;background:#f5b301;color:#fff;font-size:10px;display:none;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25);border:1.5px solid #fff;z-index:2}
+  .pin.fav .fav-mark{display:flex}
+  .pin.fav .ring{border-color:rgba(245,179,1,.6)}
+  /* 聚合气泡 */
+  .cluster{position:absolute;z-index:6;transform:translate(-50%,-50%);cursor:pointer;transition:transform .2s var(--spring)}
+  .cluster-inner{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.96);border:2px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(31,36,48,.22);transition:transform .2s var(--spring)}
+  .cluster:hover .cluster-inner{transform:scale(1.12)}
+  .cluster.fav .cluster-inner{border-color:#f5b301;color:#b07b00}
+  /* 卡片里的收藏按钮 */
+  .favbtn{margin-top:10px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+  .favbtn.on{background:#fff6dc;border-color:#f0c65a;color:#8a6400}
+
 </style>
 </head>
 <body>
@@ -173,6 +190,7 @@
     <div class="card-top">
       <button class="close-x" id="closeX" aria-label="关闭">✕</button>
       <span class="tag" id="spType">景点</span>
+      <button id="favBtn" class="favbtn" type="button" onclick="toggleFav()">☆ 收藏这个点（地图上一直显示）</button>
       <h2 class="spot-title font-classic" id="spName">滕王阁</h2>
       <p class="sub" id="spSub">南昌 · 东湖区</p>
     </div>
@@ -299,14 +317,121 @@ document.addEventListener('keydown', e => {
   if (e.key === '0') fitView();
 });
 
+
+/* ---------- 高德式点位分级（由 renderMapLayers 在每次缩放/平移时调用） ---------- */
+const LEVELS = {
+  // 每个类别：在什么缩放级别（view.s）下显示全部 / 显示重要点 / 聚合阈值
+  spot: { all: 2.0, star: 5, big: 8, clusterPx: 46 },
+  food: { all: 1.7, star: 3, big: 6, clusterPx: 46 },
+  stay: { all: 1.7, star: 3, big: 6, clusterPx: 46 }
+};
+const favSet = new Set(JSON.parse(localStorage.getItem('tour_favs') || '[]'));
+function saveFav(){ localStorage.setItem('tour_favs', JSON.stringify([...favSet])); }
+function pinScale(s){ // 缩小时小、放大时大：0.78 ~ 1.28
+  return Math.max(0.78, Math.min(1.28, 0.74 + s * 0.16));
+}
+function layoutPins(level, sxOf, syOf){
+  const g = document.getElementById('pins');
+  const cfg = LEVELS[kind] || LEVELS.spot;
+  const sc = pinScale(level);
+  // 清理旧聚合
+  g.querySelectorAll('.cluster').forEach(n => n.remove());
+  const pins = [...g.querySelectorAll('.pin')];
+  const shown = [];
+  pins.forEach(el => {
+    const key = el.dataset.key;
+    const fav = favSet.has(key);
+    const imp = el.dataset.imp === '1';
+    const big = parseFloat(el.dataset.size || '1');   // 1=主要, 0=小
+    el.classList.toggle('fav', fav);
+    const small = (big < 0.8) || (level < cfg.star);
+    el.classList.toggle('small', small && !fav);
+    // 显示规则：放大到 all 以上→全部；否则只显示重要点；收藏点永远显示
+    const visible = fav
+      || level >= cfg.all                      // 放大到阈值以上：全部显示
+      || (level >= cfg.star && big >= 0.8)     // 中距离：主要点
+      || (level >= 0.9 && imp);                // 全览：只有重要地标；更远则连重要点也收起（只剩收藏）
+    el.style.display = visible ? '' : 'none';
+    if (!visible) return;
+    const wx = parseFloat(el.dataset.wx), wy = parseFloat(el.dataset.wy);
+    el.style.left = wx + 'px'; el.style.top = wy + 'px';
+    el.style.setProperty('--sc', (fav ? sc * 1.06 : sc).toFixed(3));
+    el.style.setProperty('--dx', '0px'); el.style.setProperty('--dy', '0px');
+    shown.push({ el, key, fav, sx: sxOf(wx), sy: syOf(wy), r: (fav ? 20 : small ? 10 : 17) * sc });
+  });
+  // 收藏点在全览时如果互相太近 → 合并成气泡（高德：缩小到一定程度，收藏的图标也会合并）
+  if (level < 1.35) {
+    const favs = shown.filter(x => x.fav);
+    if (favs.length > 1) {
+      const used = new Set();
+      const clusters = [];
+      favs.forEach((f, i) => {
+        if (used.has(i)) return;
+        const grp = [f]; used.add(i);
+        for (let j = i + 1; j < favs.length; j++) {
+          if (used.has(j)) continue;
+          if (Math.hypot(favs[j].sx - f.sx, favs[j].sy - f.sy) < cfg.clusterPx) { grp.push(favs[j]); used.add(j); }
+        }
+        if (grp.length > 1) clusters.push(grp);
+      });
+      clusters.forEach(grp => {
+        const cx = grp.reduce((a, b) => a + b.sx, 0) / grp.length;
+        const cy = grp.reduce((a, b) => a + b.sy, 0) / grp.length;
+        const c = document.createElement('div');
+        c.className = 'cluster fav'; c.style.left = cx + 'px'; c.style.top = cy + 'px';
+        c.innerHTML = '<div class="cluster-inner">★ ' + grp.length + '</div>';
+        c.addEventListener('click', ev => {
+          ev.stopPropagation();
+          zoomAt(cx, cy, 2.2);   // 点气泡 → 放大到能看到这些收藏点
+        });
+        g.appendChild(c);
+        grp.forEach(x => { x.el.style.display = 'none'; });
+      });
+    }
+  }
+  // 缩小状态下：给可见点加轻微防重叠（保持原来的推挤，但不隐藏带名字的重要点）
+  const placed = [];
+  shown.filter(x => x.el.style.display !== 'none').forEach(it => {
+    let dx = 0, dy = 0;
+    if (level < cfg.all) {
+      for (const p of placed) {
+        const ddx = (it.sx + dx) - p.sx, ddy = (it.sy + dy) - p.sy, d = Math.hypot(ddx, ddy), need = it.r + p.r + 4;
+        if (d < need && d > 0.01) { const push = need - d; dx += ddx / d * push; dy += ddy / d * push; }
+      }
+    }
+    if (dx || dy) { it.el.style.setProperty('--dx', dx.toFixed(1) + 'px'); it.el.style.setProperty('--dy', dy.toFixed(1) + 'px'); }
+    placed.push({ sx: it.sx + dx, sy: it.sy + dy, r: it.r });
+  });
+}
+function syncFav(){
+  const key = currentKey;
+  const btn = document.getElementById('favBtn');
+  if (btn) {
+    const on = key && favSet.has(key);
+    btn.classList.toggle('on', !!on);
+    btn.innerHTML = on ? '★ 已收藏' : '☆ 收藏这个点（地图上一直显示）';
+  }
+}
+function toggleFav(){
+  if (!currentKey) return;
+  if (favSet.has(currentKey)) { favSet.delete(currentKey); toast('已取消收藏'); }
+  else { favSet.add(currentKey); toast('已收藏 · 地图上一直显示它'); }
+  saveFav(); syncFav();
+  document.querySelectorAll('.pin').forEach(p => p.classList.toggle('fav', favSet.has(p.dataset.key)));
+  renderMapLayers();
+}
+
 /* ---------- 地图分层：瓦片底图 + 区域名 + 点位大小/显隐 随缩放变化（像高德一样） ---------- */
+let curSx = wx => wx, curSy = wy => wy;
 function renderMapLayers(){ /* 高德瓦片底图（style=8 轻量路网）+ 视角变化重绘 */
   // 1) 高德瓦片底图：一个 2D 视图（中心经纬度 + 缩放），拖拽/缩放直接改中心并重铺瓦片
   const W = window.innerWidth, H = window.innerHeight;
+  const level = view.s;
   const bg = document.getElementById('tilebg');
   bg.style.cssText = `position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:1;background:#e9ede9;overflow:hidden`;
   // 世界像素 → 屏幕
   const sxOf = wx => wx * view.s + view.x, syOf = wy => wy * view.s + view.y;
+  curSx = sxOf; curSy = syOf;
   // 视口四角反算经纬度（用真实屏幕坐标）
   const wll = (sx, sy) => [ORIGIN.lng + (((sx - view.x) / view.s) - CX) / KM_PER_X / 97.4, ORIGIN.lat - ((((sy - view.y) / view.s) - CY)) / KM_PER_X / 110.9];
   const tl = wll(0, 0), br = wll(W, H);
@@ -336,35 +461,8 @@ function renderMapLayers(){ /* 高德瓦片底图（style=8 轻量路网）+ 视
     const top = Math.floor((ty * 256 - tlPix[1]) * pxPerTilePix);
     img.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${Math.ceil(256 * pxPerTilePix) + 2}px;height:${Math.ceil(256 * pxPerTilePix) + 2}px;max-width:none;filter:saturate(.9) contrast(1.02);`;
   }
-  // 2) 点位：缩放分级（越小越少越概括，越大越多越细）+ 碰撞避让（屏幕像素，避免全挤一起）
-  const level = view.s;
-  const pinsNow = [...document.querySelectorAll('.pin')];
-  const m = world.getBoundingClientRect();
-  const scale = m.width / 1000;
-  const items = pinsNow.map(el => {
-    const wx = parseFloat(el.dataset.wx), wy = parseFloat(el.dataset.wy);
-    return { el, sx: m.left + wx * scale, sy: m.top + wy * scale, important: el.dataset.imp === '1' };
-  });
-  // 分级：全览（<1.5）只显示重要点；中段（1.5~2.4）显示全部中等圆；放大（>2.4）全部小圆点
-  const R = 22;
-  const placed = [];
-  items.forEach(it => {
-    const small = level > 2.0 && !it.important;
-    const hide = level < 0.75 && !it.important;
-    it.el.classList.toggle('small', small);
-    it.el.style.display = hide ? 'none' : '';
-    if (hide) { it.el.style.setProperty('--dx', '0px'); it.el.style.setProperty('--dy', '0px'); return; }
-    // 碰撞避让：与已放置点在屏幕像素上保持间距（越近推得越多）
-    let dx = 0, dy = 0;
-    for (const p of placed) {
-      const ddx = (it.sx + dx) - p.sx, ddy = (it.sy + dy) - p.sy;
-      const d = Math.hypot(ddx, ddy), need = (small ? 16 : 28) + p.r;
-      if (d < need && d > 0.01) { const push = (need - d); dx += ddx / d * push; dy += ddy / d * push; }
-    }
-    it.el.style.setProperty('--dx', dx.toFixed(1) + 'px');
-    it.el.style.setProperty('--dy', dy.toFixed(1) + 'px');
-    placed.push({ sx: it.sx + dx, sy: it.sy + dy, r: small ? 10 : R });
-  });
+  // 2) 点位：高德式缩放分级 —— 近大远小、层级显示/隐藏、收藏常显、远距离聚合
+  layoutPins(level, sxOf, syOf);
   // 3) 区域名：缩小时显示，放大时隐藏
   const dl = document.getElementById('districtLayer');
   if (dl) {
@@ -435,8 +533,14 @@ function renderPins(){
     // 重要点：有「看点/评分高/属于主景区」；次要点放大后才展开为小圆点
     const raw = it.raw || {};
     const important = (kind === 'spot') ? (raw.highlights && /滕王阁|博物馆|纪念馆|摩天轮/.test(raw.name || '')) : true;
+    // 重要度：滕王阁等主景区 1.2；有看点/评分的 1；其余 0.8（放大后才以圆点出现）
+    const sizeVal = kind === 'spot'
+      ? (/滕王阁|八一|博物馆|摩天轮/.test(raw.name || '') ? 1.2 : (raw.highlights ? 1 : 0.8))
+      : 1;
     el.className = 'pin kind-' + kind + ' pop';
     el.dataset.imp = important ? '1' : '0';
+    el.dataset.size = String(sizeVal);
+    if (favSet.has(it.targetType + ':' + it.targetId)) el.classList.add('fav');
     el.dataset.wx = wx; el.dataset.wy = wy; el.style.left = wx + 'px'; el.style.top = wy + 'px';
     el.style.setProperty('--i', i);
     el.dataset.key = it.targetType + ':' + it.targetId;
@@ -450,6 +554,7 @@ function renderPins(){
   if (!list.length) {
     g.innerHTML = `<div style="position:absolute;left:500px;top:350px;transform:translate(-50%,-50%);color:#8b94a3;font-size:16px">这里还没有可展示的点位</div>`;
   }
+  if (typeof layoutPins === 'function') layoutPins(view.s, curSx, curSy);
   if (typeof renderMapLayers === 'function') renderMapLayers();
 }
 
@@ -533,6 +638,7 @@ function selectPoint(it, el){
   selected = currentKey;
   document.querySelectorAll('.pin').forEach(p => p.classList.toggle('sel', p.dataset.key === currentKey));
   fillCard(it);
+  syncFav();
   placeCardFor(it);
   card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
 }
