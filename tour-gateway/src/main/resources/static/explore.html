@@ -33,7 +33,8 @@
   .viewport{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;z-index:3;background:transparent}
   .viewport.dragging{cursor:grabbing}
   /* world 只做平移；缩放由 JS 换算屏幕坐标，标记保持固定像素（高德式） */
-  .world{position:absolute;left:0;top:0;width:1000px;height:700px}
+  .world{position:absolute;left:0;top:0;width:100%;height:100%;transform:none !important}
+  #tilebg{z-index:1}
   /* world 不再整体缩放：SVG 改为全屏视口，手绘底图由 JS 按 view 重画（或保持透明兜底） */
   .world svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block;opacity:.28}
   #handLayer,#districtLayer{pointer-events:none}
@@ -128,7 +129,7 @@
   .pin:not(.small) .cap{display:inline}
   .pin-inner{overflow:hidden}
   /* world 不再整体缩放后：pins 容器脱离 world 坐标流，直接铺满屏幕；区域名层同理（JS 写屏幕坐标） */
-  #pins{position:absolute;left:0;top:0;width:100%;height:0;z-index:5}
+  #pins{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:5;overflow:hidden;pointer-events:none}
   .world svg{pointer-events:none}
   #districtLayer text{font-size:calc(24px * var(--dsz, 1))}
 
@@ -164,9 +165,9 @@
       <g id="handLayer"></g>
       <g id="districtLayer"></g>
     </svg>
-    <div id="pins"></div>
   </div>
 </div>
+<div id="pins"></div>
 
 <aside class="events" id="events"></aside>
 <div class="hint" id="hint"><span>简约 · 一张图 · 一个景点 · 一眼看完</span></div>
@@ -244,8 +245,11 @@ const latToTileY = (lat, z) => (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 /
 const tileXToLng = (x, z) => x / Math.pow(2, z) * 360 - 180;
 const tileYToLat = (y, z) => { const n = Math.PI - 2 * Math.PI * y / Math.pow(2, z); return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); };
 
-/* 屏幕像素 = 世界像素 * zoom；世界坐标用「基准世界像素」，真实底图缩放级别 z 与世界坐标的对应由 fitView 计算 */
-function screenOfLngLat(lng, lat, z){ const n = Math.pow(2, z); return [lngToTileX(lng, z) * 256, latToTileY(lat, z) * 256]; }
+/* 统一相机：世界坐标（1000x700 基准像素）→ 屏幕像素。底图瓦片、点位、区域名、手绘层、信息卡全部只用这一个公式，
+   保证平移/缩放时图层永远同步（此前 world 走 transform、瓦片走另一套换算，导致"拖动后图标与底图脱节"）。 */
+const camW2S = (wx, wy) => [wx * view.s + view.x, wy * view.s + view.y];
+/* 经纬度 → 世界坐标：以 ORIGIN 为中心的等距投影（城市尺度足够精确） */
+function lngLatToWorld(lng, lat){ return project(lng, lat); }
 
 /* 计算当前视野中心对应的经纬度 */
 function centerLngLat(){
@@ -265,9 +269,9 @@ function fitView(){
 }
 function applyView(){
   view.s = Math.max(0.6, Math.min(5.5, view.s));
-  // world 不再整体 scale：平移交给 transform，缩放由 layoutPins 换算屏幕坐标，
-  // 这样图标在任何缩放级别都保持固定像素大小（高德式），不会放大成巨型圆。
-  world.style.transform = `translate(${view.x}px, ${view.y}px)`;
+  // world 不挂任何 transform：平移/缩放统一由 camW2S 换算成屏幕坐标（点位固定像素、底图同步），
+  // 避免"世界层变换"和"相机换算"两套系统叠加导致拖动时图层错位。
+  world.style.transform = 'none';
   document.getElementById('zoominfo').textContent = zoomPercent() + '%';
   renderMapLayers();
   if (typeof repositionCard === 'function') repositionCard();
@@ -327,8 +331,9 @@ function saveFav(){ localStorage.setItem('tour_favs', JSON.stringify([...favSet]
 function pinScale(s){ // 高德式：全览最小、放大渐大，但上限克制
   return Math.max(0.95, Math.min(1.30, 0.90 + s * 0.075));
 }
-function layoutPins(level, sxOf, syOf){
+function layoutPins(level){
   const g = document.getElementById('pins');
+  const sxOf = wx => camW2S(wx, 0)[0]; const syOf = wy => camW2S(0, wy)[1];
   const cfg = LEVELS[kind] || LEVELS.spot;
   // 清理旧聚合
   g.querySelectorAll('.cluster').forEach(n => n.remove());
@@ -352,14 +357,15 @@ function layoutPins(level, sxOf, syOf){
     el.style.display = visible ? '' : 'none';
     if (!visible) return;
     const wx = parseFloat(el.dataset.wx), wy = parseFloat(el.dataset.wy);
-    // 屏幕坐标定位（world 不再整体缩放，pin 直接落在屏幕上 → 图标固定像素）
-    el.style.left = sxOf(wx) + 'px'; el.style.top = syOf(wy) + 'px';
+    // 统一相机：world 坐标 → 屏幕坐标（与底图瓦片同一套 camW2S），拖动/缩放后点位与底图始终对齐
+    const pxy = camW2S(wx, wy);
+    el.style.left = pxy[0] + 'px'; el.style.top = pxy[1] + 'px';
     // 尺寸按“层级”给固定值（不随缩放无限变大）：收藏略大、地标标准、主要点稍小、次要点最小
     const sz = tier === 'fav' ? 26 : tier === 'land' ? 22 : tier === 'major' ? 18 : 14;
     el.classList.toggle('small', tier === 'minor');
     el.style.setProperty('--sz', sz + 'px');
     el.style.setProperty('--dx', '0px'); el.style.setProperty('--dy', '0px');
-    shown.push({ el, key, fav, tier, sx: sxOf(wx), sy: syOf(wy), r: sz / 2 + 2 });
+    shown.push({ el, key, fav, tier, sx: pxy[0], sy: pxy[1], r: sz / 2 + 2 });
   });
   // 高德式聚合：未放大到 all 之前，屏幕距离小于 clusterPx 的点合并成带数字的气泡。
   // 收藏点也参与聚合（用户要求：缩太小后收藏点也要合并成一个），但重要地标不参与。
@@ -427,33 +433,35 @@ function toggleFav(){
   renderMapLayers();
 }
 
-/* ---------- 地图分层：瓦片底图 + 区域名 + 点位大小/显隐 随缩放变化（像高德一样） ---------- */
+/* ---------- 地图分层：底图瓦片 + 区域名 + 点位，全部由同一个相机 camW2S 驱动 ---------- */
 let curSx = wx => wx, curSy = wy => wy;
-function renderMapLayers(){ /* 高德瓦片底图（style=8 轻量路网）+ 视角变化重绘 */
-  // 1) 高德瓦片底图：一个 2D 视图（中心经纬度 + 缩放），拖拽/缩放直接改中心并重铺瓦片
+let lastTileCam = '';
+function renderMapLayers(){
   const W = window.innerWidth, H = window.innerHeight;
   const level = view.s;
   const bg = document.getElementById('tilebg');
-  bg.style.cssText = `position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:1;background:#e9ede9;overflow:hidden`;
-  // 世界像素 → 屏幕
-  const sxOf = wx => wx * view.s + view.x, syOf = wy => wy * view.s + view.y;
-  curSx = sxOf; curSy = syOf;
-  // 视口四角反算经纬度（用真实屏幕坐标）
+  bg.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:1;background:#e9ede9;overflow:hidden';
+  curSx = wx => camW2S(wx, 0)[0]; curSy = wy => camW2S(0, wy)[1];
+  // 视口四角对应的经纬度
   const wll = (sx, sy) => [ORIGIN.lng + (((sx - view.x) / view.s) - CX) / KM_PER_X / 97.4, ORIGIN.lat - ((((sy - view.y) / view.s) - CY)) / KM_PER_X / 110.9];
   const tl = wll(0, 0), br = wll(W, H);
-  const spanLng = Math.abs(br[0] - tl[0]);
-  const z = Math.max(3, Math.min(18, Math.round(Math.log2(360 / spanLng * (W / 256)))));
-  // 固定世界像素 → 瓦片像素的映射：经纬度投影到 z 级瓦片像素，再换算回屏幕
-  const tilePix = (lng, lat) => [lngToTileX(lng, z) * 256, latToTileY(lat, z) * 256];
-  const tlPix = tilePix(tl[0], tl[1]);
-  const tx0 = Math.floor(tlPix[0] / 256), tx1 = Math.floor(tilePix(br[0], tl[1])[0] / 256);
-  const ty0 = Math.floor(tlPix[1] / 256), ty1 = Math.floor(tilePix(tl[0], br[1])[1] / 256);
-  const key = `${z}`;
-  if (key !== lastTileKey) { lastTileKey = key; bg.innerHTML = ''; }
-  // 1 瓦片像素 = 多少屏幕像素：用视口宽 / 视口内瓦片像素宽
-  const tileW = tilePix(br[0], tl[1])[0] - tlPix[0];
-  const pxPerTilePix = W / Math.max(1e-6, tileW);
-  // 贴一张瓦片到屏幕：瓦片左上角的瓦片像素坐标
+  // 视口内瓦片像素跨度 → 选 z 级让底图像素与屏幕像素比例恰好等于 view.s（不依赖经验常量）
+  const zBest = Math.log2(Math.pow(2, 22) * 256 / (Math.max(1e-6, (br[0] - tl[0]) / 360) * W));
+  const z = Math.max(3, Math.min(18, Math.round(zBest)));
+  const X = lng => lngToTileX(lng, z) * 256, Y = lat => latToTileY(lat, z) * 256;
+  // 世界像素与瓦片像素的换算：lng/lat 两个锚点 → 得到 s_t 与偏移（每级 z 重新求，保证任何缩放级别底图与点位同速）
+  const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + 0.01, ORIGIN.lat - 0.01);
+  const t0 = [X(ORIGIN.lng), Y(ORIGIN.lat)], t1 = [X(ORIGIN.lng + 0.01), Y(ORIGIN.lat - 0.01)];
+  const sTx = (t1[0] - t0[0]) / (w1[0] - w0[0]);      // 瓦片像素 / 世界像素（x 方向）
+  const sTy = (t1[1] - t0[1]) / (w1[1] - w0[1]);      // y 方向
+  // 瓦片像素 → 屏幕：屏幕 = t * k + b（k 由相机导出，确保与 camW2S 完全同源）
+  const k = view.s / sTx, kY = view.s / sTy;
+  const bX = view.x + view.s * w0[0] - t0[0] * k;
+  const bY = view.y + view.s * w0[1] - t0[1] * kY;
+  const tx0 = Math.floor((0 - bX) / k / 256), tx1 = Math.floor((W - bX) / k / 256);
+  const ty0 = Math.floor((0 - bY) / kY / 256), ty1 = Math.floor((H - bY) / kY / 256);
+  const camKey = `${z}|${Math.round(k * 1000)}`;
+  if (camKey !== lastTileCam) { lastTileCam = camKey; bg.innerHTML = ''; }
   for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
     const id = tx + ':' + ty;
     let img = bg.querySelector('img[data-t="' + id + '"]');
@@ -463,13 +471,12 @@ function renderMapLayers(){ /* 高德瓦片底图（style=8 轻量路网）+ 视
       img.onload = () => { document.body.classList.add('has-tiles'); };
       bg.appendChild(img);
     }
-    const left = Math.floor((tx * 256 - tlPix[0]) * pxPerTilePix);
-    const top = Math.floor((ty * 256 - tlPix[1]) * pxPerTilePix);
-    img.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${Math.ceil(256 * pxPerTilePix) + 2}px;height:${Math.ceil(256 * pxPerTilePix) + 2}px;max-width:none;filter:saturate(.9) contrast(1.02);`;
+    const left = Math.round(tx * 256 * k + bX), top = Math.round(ty * 256 * kY + bY);
+    img.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${Math.ceil(256 * k) + 2}px;height:${Math.ceil(256 * kY) + 2}px;max-width:none;filter:saturate(.9) contrast(1.02);`;
   }
-  // 2) 点位：高德式缩放分级 —— 近大远小、层级显示/隐藏、收藏常显、远距离聚合
-  layoutPins(level, sxOf, syOf);
-  // 3) 区域名：缩小时显示，放大时隐藏
+  // 点位（同一相机）
+  layoutPins(level);
+  // 区域名 + 手绘兜底层
   renderDistricts();
   if (typeof renderHand === 'function') renderHand();
   const dl = document.getElementById('districtLayer');
@@ -481,6 +488,36 @@ function renderMapLayers(){ /* 高德瓦片底图（style=8 轻量路网）+ 视
     }
   }
 }
+
+/* 自检：给定经纬度，点位屏幕坐标 与 底图瓦片投影 应几乎重合（误差 < 1px，仅投影舍入） */
+function verifyAlignment(lng, lat){
+  const [wx, wy] = project(lng, lat);
+  const [px, py] = camW2S(wx, wy);
+  const W = window.innerWidth, H = window.innerHeight;
+  // 复算当前 z（与 renderMapLayers 同一公式）
+  const wll = (sx, sy) => [ORIGIN.lng + (((sx - view.x) / view.s) - CX) / KM_PER_X / 97.4, ORIGIN.lat - ((((sy - view.y) / view.s) - CY)) / KM_PER_X / 110.9];
+  const tl = wll(0, 0), br = wll(W, H);
+  const z = Math.max(3, Math.min(18, Math.round(Math.log2(Math.pow(2, 22) * 256 / (Math.max(1e-6, (br[0] - tl[0]) / 360) * W)))));
+  const X = l => lngToTileX(l, z) * 256, Y = l => latToTileY(l, z) * 256;
+  const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + 0.01, ORIGIN.lat - 0.01);
+  const sTx = (X(ORIGIN.lng + 0.01) - X(ORIGIN.lng)) / (w1[0] - w0[0]), sTy = (Y(ORIGIN.lat - 0.01) - Y(ORIGIN.lat)) / (w1[1] - w0[1]);
+  const k = view.s / sTx, kY = view.s / sTy;
+  const bX = view.x + view.s * w0[0] - X(ORIGIN.lng) * k, bY = view.y + view.s * w0[1] - Y(ORIGIN.lat) * kY;
+  const tileX = X(lng) * k + bX, tileY = Y(lat) * kY + bY;
+  const err = Math.hypot(px - tileX, py - tileY);
+  return { err: +err.toFixed(2), ok: err < 1, pin: [+px.toFixed(1), +py.toFixed(1)], tile: [+tileX.toFixed(1), +tileY.toFixed(1)] };
+}
+/* 开发自检：?check=1 时在页面底部显示对齐误差（验收拖动/缩放用） */
+function showAlignCheck(){
+  const box = document.createElement('div');
+  box.id = 'alignCheck';
+  box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99;background:rgba(255,255,255,.94);border:1px solid #ddd;border-radius:8px;padding:6px 10px;font-size:12px;color:#333;max-width:80vw;white-space:pre-wrap';
+  document.body.appendChild(box);
+  const pts = [['滕王阁', 115.8812, 28.6813], ['八一广场', 115.9035, 28.6747], ['南昌西站', 115.8000, 28.6300]];
+  const upd = () => { box.textContent = '对齐自检：' + pts.map(([n, lng, lat]) => { const r = verifyAlignment(lng, lat); return `${n} 点位(${r.pin}) 瓦片(${r.tile}) 误差${r.err}px ${r.ok ? '✓' : '✗'}`; }).join('\n') + `\nview.s=${view.s.toFixed(3)}`; };
+  upd(); setInterval(upd, 500);
+}
+if (location.search.indexOf('check=1') >= 0) setTimeout(showAlignCheck, 1200);
 
 /* ---------- 数据 ---------- */
 async function load(){
@@ -499,7 +536,7 @@ async function load(){
       const lists = await Promise.all(all.map(s => fetch(API.spots(s.id)).then(r=>r.json()).then(j=>j.data||[]).catch(()=>[])));
       cache.spots = lists.flat();
     }
-    renderPins(); renderEvents(); renderDistricts(); fitView();
+    renderPins(); renderEvents(); fitView();
   } catch (e) {
     document.getElementById('hintChip').textContent = '数据加载失败：请确认后端已启动';
     console.error(e);
@@ -514,7 +551,7 @@ function renderDistricts(){
   const s = view.s, W = window.innerWidth, H = window.innerHeight;
   g.innerHTML = DISTRICTS.map(([n,lng,lat]) => {
     const [wx, wy] = project(lng,lat);
-    const x = wx * s + view.x, y = wy * s + view.y;
+    const [x, y] = camW2S(wx, wy);
     if (x < -60 || x > W + 60 || y < -40 || y > H + 40) return '';
     const fs = Math.max(13, Math.min(26, 15 * (0.75 + s * 0.18)));
     return `<text class="district-name" x="${x.toFixed(1)}" y="${y.toFixed(1)}" style="font-size:${fs.toFixed(1)}px">${n}</text>`;
@@ -535,14 +572,14 @@ function renderHand(){
   const W = window.innerWidth, H = window.innerHeight;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const g = document.getElementById('handLayer'); if (!g) return;
-  const s = view.s, tx = view.x, ty = view.y;
+  const s = view.s, tx = view.x, ty = view.y;   // 手绘层与相机同源（下面 tf 用同一公式）
   const tf = p => p.split(/([MLCZz])/).map(seg => {
     const nums = seg.trim().match(/-?\d+(\.\d+)?/g); if (!nums) return seg;
     let out = '', i = 0;
-    while (i < nums.length) { const x = (+nums[i]) * s + tx, y = (+nums[i+1]) * s + ty; out += `${x.toFixed(1)},${y.toFixed(1)} `; i += 2; }
+    while (i < nums.length) { const [x, y] = camW2S(+nums[i], +nums[i+1]); out += `${x.toFixed(1)},${y.toFixed(1)} `; i += 2; }
     return out.trim();
   }).join(' ');
-  const blocks = HAND_BLOCKS.map(([x,y,w,h]) => `<rect class="block" x="${(x*s+tx).toFixed(1)}" y="${(y*s+ty).toFixed(1)}" width="${(w*s).toFixed(1)}" height="${(h*s).toFixed(1)}" rx="14"/>`).join('');
+  const blocks = HAND_BLOCKS.map(([x,y,w,h]) => { const [bx, by] = camW2S(x, y); return `<rect class="block" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(w*s).toFixed(1)}" height="${(h*s).toFixed(1)}" rx="14"/>`; }).join('');
   const roads = HAND_ROADS.map(d => `<path class="road" d="${tf(d)}"/>`).join('');
   const wm = `<text class="watermark" x="${(760*s+tx).toFixed(1)}" y="${(470*s+ty).toFixed(1)}" style="font-size:${Math.max(14,26*s*0.6).toFixed(1)}px">赣江</text>`;
   g.innerHTML = `<path class="river" d="${tf(HAND_RIVER)}"/>${blocks}${roads}${wm}`;
@@ -598,7 +635,6 @@ function renderPins(){
   if (!list.length) {
     g.innerHTML = `<div style="position:absolute;left:500px;top:350px;transform:translate(-50%,-50%);color:#8b94a3;font-size:16px">这里还没有可展示的点位</div>`;
   }
-  if (typeof layoutPins === 'function') layoutPins(view.s, curSx, curSy);
   if (typeof renderMapLayers === 'function') renderMapLayers();
 }
 
@@ -616,8 +652,8 @@ function renderEvents(){
 
 /* ---------- 小卡片：屏幕坐标 = 世界坐标 → 屏幕（读实际渲染矩阵） ---------- */
 function worldToScreen(wx, wy){
-  // world 不再整体缩放：直接用 view 变换算屏幕坐标（与 pin 定位一致）
-  return { x: wx * view.s + view.x, y: wy * view.s + view.y };
+  // 与底图/点位同一相机（camW2S），保证信息卡跟随点位
+  const [x, y] = camW2S(wx, wy); return { x, y };
 }
 function repositionCard(){
   if (!currentKey) return;
