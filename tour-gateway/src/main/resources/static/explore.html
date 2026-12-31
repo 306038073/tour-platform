@@ -46,7 +46,7 @@
   .pin-inner{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;border:3px solid #fff;box-shadow:0 4px 14px rgba(181,68,46,.35);transition:transform .2s var(--spring),background .2s,box-shadow .2s;will-change:transform}
   .pin-inner:hover{background:#d95a3e;box-shadow:0 8px 22px rgba(181,68,46,.45)}
   .pin-inner .cap{pointer-events:none;white-space:nowrap}
-  .pin .ring{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;border:2px solid rgba(181,68,46,.5);animation:ring 2.6s ease-out infinite;pointer-events:none}
+  .pin .ring{position:absolute;left:calc(var(--sz,26px)/-2);top:calc(var(--sz,26px)/-2);width:var(--sz,26px);height:var(--sz,26px);border-radius:50%;border:2px solid rgba(181,68,46,.5);animation:ring 2.6s ease-out infinite;pointer-events:none}
   @keyframes ring{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.3);opacity:0}}
   .pin .note{position:absolute;left:50%;top:-26px;transform:translateX(-50%);white-space:nowrap;font-size:10.5px;color:var(--ink-2);background:rgba(255,255,255,.92);padding:2px 7px;border-radius:999px;border:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .2s;font-weight:500}
   .pin-inner:hover+.note,.pin:hover .note{opacity:1}
@@ -117,7 +117,7 @@
   .district-name.hide{opacity:0}
   .pin.small .pin-inner{width:14px;height:14px;left:-7px;top:-7px;font-size:0;border-width:2px}
   .pin.small .ring{display:none}.pin.small .note{display:none}
-  .pin:not(.small) .pin-inner{width:26px;height:26px;left:-13px;top:-13px}
+  .pin:not(.small) .pin-inner{width:var(--sz,26px);height:var(--sz,26px);left:calc(var(--sz,26px)/-2);top:calc(var(--sz,26px)/-2)}
   .pin.small .mini-img{width:20px;height:20px;border-radius:50%;object-fit:cover;display:block}
   .pin-inner .mini-img{display:none}
   .pin.small:not(.fav) .pin-inner .cap{display:none}
@@ -356,6 +356,8 @@ function layoutPins(level, sxOf, syOf){
     if (!visible) return;
     const wx = parseFloat(el.dataset.wx), wy = parseFloat(el.dataset.wy);
     el.style.left = wx + 'px'; el.style.top = wy + 'px';
+    const sz = Math.max(24, Math.min(40, 24 + (level - 0.9) * 5));   // 24~40px 连续变化
+    el.style.setProperty('--sz', sz.toFixed(1) + 'px');
     el.style.setProperty('--sc', (fav ? sc * 1.12 : sc).toFixed(3));
     el.style.setProperty('--dx', '0px'); el.style.setProperty('--dy', '0px');
     shown.push({ el, key, fav, sx: sxOf(wx), sy: syOf(wy), r: (fav ? 14 : small ? 7 : 13) * sc });
