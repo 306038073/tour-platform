@@ -63,6 +63,16 @@ public class PlanService {
     public Map<String, Object> plan(String city, int days, int people, int budget, List<String> preference,
                                     String startDate, String transport, String travelStyle,
                                     String routeMode, boolean bypassCache, Long userId, String conversationTitle) {
+        return plan(city, days, people, budget, preference, startDate, transport, travelStyle, routeMode, bypassCache, userId, conversationTitle, null);
+    }
+
+    /** 带「必须包含」指定景点名（用户换地点/自己挑点）的重载。 */
+    public Map<String, Object> plan(String city, int days, int people, int budget, List<String> preference,
+                                    String startDate, String transport, String travelStyle,
+                                    String routeMode, boolean bypassCache, Long userId, String conversationTitle,
+                                    List<String> mustInclude) {
+        if (mustInclude != null && !mustInclude.isEmpty()) bypassCache = true; // 指定了地点就不能吃旧缓存
+        String cacheSalt = (mustInclude == null || mustInclude.isEmpty()) ? "" : "|must:" + String.join(",", mustInclude);
         long t0 = System.currentTimeMillis();
         String c = (city == null || city.isBlank()) ? "南昌" : city.trim();
         int d = Math.min(Math.max(days, 1), 5);
@@ -72,7 +82,7 @@ public class PlanService {
         String tr = (transport == null || transport.isBlank()) ? "WALKING" : transport.toUpperCase();
         List<String> prefs = preference == null ? List.of() : preference.stream().map(String::trim).filter(s -> !s.isEmpty()).sorted().collect(Collectors.toList());
 
-        String intent = String.join("|", c, "day" + d, "p" + p, "b" + budget, String.join(",", prefs), date, tr, style);
+        String intent = String.join("|", c, "day" + d, "p" + p, "b" + budget, String.join(",", prefs), date, tr, style) + cacheSalt;
 
         // 1) 语义缓存
         if (!bypassCache) {
@@ -102,7 +112,7 @@ public class PlanService {
         WeatherDay[] weather = fetchWeather(c, d, date);
 
         // 3) 选点：按偏好/评分/时长，结合可用时间（每天 2~4 个点）
-        List<Map<String, Object>> chosen = pickSpots(spots, prefs, d, style);
+        List<Map<String, Object>> chosen = pickSpots(spots, prefs, d, style, mustInclude);
         if (chosen.isEmpty()) {
             return errorPlan("该城市暂无可规划景点（请先在管理端录入景区/景点）", c, d, date);
         }
@@ -364,7 +374,7 @@ public class PlanService {
     }
 
     // ---------------- selection ----------------
-    private List<Map<String, Object>> pickSpots(List<Map<String, Object>> spots, List<String> prefs, int days, String style) {
+    private List<Map<String, Object>> pickSpots(List<Map<String, Object>> spots, List<String> prefs, int days, String style, List<String> mustInclude) {
         if (spots == null || spots.isEmpty()) {
             return List.of();
         }
@@ -373,6 +383,21 @@ public class PlanService {
         List<Map<String, Object>> pool = new ArrayList<>(spots);
         pool.sort(Comparator.comparingDouble((Map<String, Object> s) -> score(s, prefs)).reversed());
         List<Map<String, Object>> chosen = new ArrayList<>(pool.subList(0, need));
+        // 用户指定要去的点：即便打分不高也优先放进行程（替换掉得分最低的一个）
+        if (mustInclude != null && !mustInclude.isEmpty()) {
+            for (String name : mustInclude) {
+                boolean already = chosen.stream().anyMatch(m -> String.valueOf(m.get("name")).contains(name));
+                if (!already) {
+                    for (Map<String, Object> m : spots) {
+                        if (String.valueOf(m.get("name")).contains(name)) {
+                            if (!chosen.isEmpty()) chosen.remove(chosen.size() - 1);
+                            chosen.add(m);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
         // 排个合理顺序：大致按经度从西到东（减少来回折返；真正的路线见高德）
         chosen.sort(Comparator.comparingDouble(s -> dbl(s.get("lng"))));
         return chosen;

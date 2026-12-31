@@ -6,17 +6,18 @@
 <title>智慧文旅 · 帮我排行程</title>
 <style>
   /* ============================================================
-     行程向导 v2（2026-12-30）：按用户反馈重做
-     原则：一次只问一件事；大按钮、宽留白、少文字；用图标和卡片代替表单
-     Step1 去哪儿、玩多久 → Step2 你喜欢什么 → Step3 几个人、花多少 → 生成
+     行程向导 v3（2026-12-31）：按用户反馈继续打磨
+     - 第 2 步：大卡片（图 + 标题 + 一行文案），问的是「想着重感受当地的什么？」
+     - 配图随城市变化（北方城市不会配菠萝图）：每城一套 SVG 场景图
+     - 第 3 步：人数变化时小人一个个弹出来；预算用大号加减
+     - 更多可选地点：结果页可「换一个」候选，也可以自己挑
      ============================================================ */
-  :root{--ink:#1f2329;--sub:#6b7280;--line:#eceef2;--brand:#2f6bff;--bg:#f7f8fa;--card:#fff;
-        --accent:#b5442e;--paper:#f7f4ee;--spring:cubic-bezier(.34,1.56,.64,1);--r:20px}
+  :root{--ink:#1f2329;--sub:#6b7280;--line:#eceef2;--accent:#b5442e;--paper:#f7f4ee;--spring:cubic-bezier(.34,1.56,.64,1);--r:20px}
   *{box-sizing:border-box}
   html,body{margin:0}
   body{background:linear-gradient(180deg,#fbfaf7 0%,#f4f1ea 100%);color:var(--ink);min-height:100vh;
        font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
-  .wrap{max-width:760px;margin:0 auto;padding:28px 20px 80px}
+  .wrap{max-width:820px;margin:0 auto;padding:28px 20px 80px}
   .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
   .logo{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:1px}
   .logo .dot{width:30px;height:30px;border-radius:10px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px}
@@ -24,20 +25,16 @@
   .backlink:hover{color:var(--accent)}
   h1{font-size:30px;line-height:1.25;margin:14px 0 6px;letter-spacing:.5px}
   .sub{color:var(--sub);font-size:14px;margin:0 0 26px}
-
-  /* 步骤指示：三颗小点 + 当前步说明 */
-  .steps{display:flex;gap:8px;margin-bottom:26px}
+  .steps{display:flex;gap:8px;margin-bottom:22px}
   .steps i{height:5px;border-radius:99px;background:#e5e0d5;flex:1;transition:background .3s}
   .steps i.on{background:var(--accent)}
-  .steplabel{font-size:12px;color:var(--ink-3,#8b94a3);letter-spacing:1px;margin-bottom:8px}
-
-  /* 每步一个"舞台卡"，一屏一事 */
-  .stage{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px 26px;box-shadow:0 18px 50px rgba(31,36,48,.07);animation:rise .35s var(--spring)}
+  .steplabel{font-size:12px;color:#8b94a3;letter-spacing:1px;margin-bottom:8px}
+  .stage{background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px 26px;box-shadow:0 18px 50px rgba(31,36,48,.07);animation:rise .35s var(--spring)}
   @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
-  .q{font-size:20px;font-weight:700;margin:0 0 4px}
+  .q{font-size:21px;font-weight:700;margin:0 0 4px}
   .qhint{font-size:13px;color:var(--sub);margin:0 0 20px}
 
-  /* 大选择卡：城市/天数 */
+  /* 城市 / 天数大卡 */
   .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
   .tile{border:2px solid var(--line);background:#fff;border-radius:18px;padding:18px 14px;cursor:pointer;text-align:center;transition:transform .22s var(--spring),border-color .18s,box-shadow .18s;font-family:inherit;color:var(--ink)}
   .tile:hover{transform:translateY(-3px);border-color:#d9d2c3;box-shadow:0 8px 22px rgba(31,36,48,.08)}
@@ -48,26 +45,38 @@
   .daysrow{display:flex;gap:10px;margin-top:22px}
   .daysrow .tile{flex:1;padding:14px 8px}
 
-  /* 偏好：大胶囊，带图标，选中弹一下 */
-  .prefs{display:flex;flex-wrap:wrap;gap:10px}
-  .pref{border:2px solid var(--line);background:#fff;border-radius:999px;padding:10px 18px;font-size:15px;cursor:pointer;user-select:none;transition:transform .22s var(--spring),border-color .18s,background .18s;font-family:inherit;color:var(--ink);display:flex;align-items:center;gap:6px}
-  .pref:hover{transform:translateY(-2px)}
-  .pref.on{border-color:var(--accent);background:var(--accent);color:#fff;transform:scale(1.04)}
-  .pref .em{font-size:17px}
+  /* 第 2 步：意境大卡片 */
+  .wishcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+  .wishcard{position:relative;border:0;border-radius:20px;overflow:hidden;cursor:pointer;text-align:left;padding:0;font-family:inherit;color:#fff;min-height:150px;box-shadow:0 10px 26px rgba(31,36,48,.12);transition:transform .25s var(--spring),box-shadow .2s;isolation:isolate}
+  .wishcard:hover{transform:translateY(-4px) scale(1.015);box-shadow:0 16px 34px rgba(31,36,48,.18)}
+  .wishcard .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.86;background:#ddd}
+  .wishcard::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.55) 75%);z-index:1}
+  .wishcard .txt{position:relative;z-index:2;padding:14px 16px;display:flex;flex-direction:column;justify-content:flex-end;height:150px}
+  .wishcard b{font-size:19px;letter-spacing:1px}
+  .wishcard small{font-size:12px;opacity:.92;line-height:1.5;margin-top:2px}
+  .wishcard .em{position:absolute;top:12px;left:14px;font-size:24px;z-index:2;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
+  .wishcard.on{outline:3px solid var(--accent);outline-offset:2px;transform:translateY(-3px)}
+  .wishcard .tick{position:absolute;top:10px;right:12px;z-index:3;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--accent);display:none;align-items:center;justify-content:center;font-size:14px;font-weight:800}
+  .wishcard.on .tick{display:flex;animation:pop .4s var(--spring)}
+  @keyframes pop{0%{transform:scale(0)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
 
-  /* 数字步进：人数/预算用大号加减 */
-  .stepper{display:flex;align-items:center;gap:18px;margin:6px 0 26px}
+  /* 第 3 步：人数小人 */
+  .people{display:flex;flex-wrap:wrap;gap:2px;min-height:42px;margin:6px 0 2px;align-items:flex-end}
+  .person{font-size:26px;line-height:1;transform-origin:50% 100%;animation:jump .45s var(--spring) both}
+  @keyframes jump{0%{transform:translateY(14px) scale(.4);opacity:0}60%{transform:translateY(-6px) scale(1.18);opacity:1}100%{transform:none;opacity:1}}
+  .stepper{display:flex;align-items:center;gap:16px;margin:2px 0 20px}
   .stepper button{width:46px;height:46px;border-radius:50%;border:0;background:#f1ece2;font-size:22px;cursor:pointer;color:var(--ink);transition:.18s;font-family:inherit}
   .stepper button:hover{background:var(--accent);color:#fff}
-  .stepper .num{font-size:40px;font-weight:800;min-width:74px;text-align:center;letter-spacing:1px}
+  .stepper .num{font-size:40px;font-weight:800;min-width:64px;text-align:center;letter-spacing:1px}
   .stepper .unit{color:var(--sub);font-size:13px}
   .budgetline{display:flex;gap:8px;flex-wrap:wrap}
-  .budgetline button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 16px;cursor:pointer;font-family:inherit;font-size:14px;color:var(--ink)}
+  .budgetline button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 16px;cursor:pointer;font-family:inherit;font-size:14px;color:var(--ink);transition:.18s}
+  .budgetline button:hover{border-color:#d9d2c3}
   .budgetline button.on{border-color:var(--accent);background:#fff7f3;color:var(--accent);font-weight:600}
   .row2{display:flex;gap:14px;flex-wrap:wrap}
   .row2>div{flex:1;min-width:240px}
+  .fieldlabel{font-size:12px;color:#8b94a3;letter-spacing:1px;margin-bottom:6px}
 
-  /* 底部按钮 */
   .actions{display:flex;gap:12px;margin-top:24px}
   .btn{border:0;border-radius:14px;padding:14px 22px;font-size:15px;cursor:pointer;font-family:inherit;transition:transform .2s var(--spring),filter .15s}
   .btn:active{transform:scale(.97)}
@@ -77,14 +86,13 @@
   .btn.big{padding:16px 26px;font-size:16px}
   .btn:disabled{opacity:.55;cursor:wait}
 
-  /* 生成态：占位动画 */
   .thinking{text-align:center;padding:34px 0 10px}
   .thinking .orbit{width:52px;height:52px;margin:0 auto 16px;border-radius:50%;border:3px solid #f0e6dd;border-top-color:var(--accent);animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
   .thinking b{display:block;font-size:17px;margin-bottom:4px}
   .thinking span{color:var(--sub);font-size:13px}
 
-  /* 结果页 */
+  /* 结果 */
   .result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .result-head h2{font-size:24px;margin:0 0 6px}
   .metas{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
@@ -109,12 +117,20 @@
   .ev b{color:#a5680a}
   .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
   .result-actions .btn{flex:1;min-width:140px}
+  /* 换一个：候选地点横排 */
+  .swap{margin-top:14px}
+  .swap h4{margin:0 0 8px;font-size:13px;color:var(--sub);font-weight:600}
+  .cands{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+  .cand{flex:0 0 auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:8px 12px;cursor:pointer;font-family:inherit;font-size:13px;color:var(--ink);transition:.18s;white-space:nowrap}
+  .cand:hover{border-color:var(--accent);background:#fff7f3}
+  .cand .em{font-size:16px}
+  .cand .sub2{color:var(--sub);font-size:11px}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#1f2329;color:#fff;padding:10px 20px;border-radius:999px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
   .toast.show{opacity:1;transform:translateX(-50%)}
   .empty{color:var(--sub);text-align:center;padding:36px 0}
   .err{color:#c0392b}
   .foot{color:var(--sub);font-size:12px;margin-top:18px;line-height:1.8}
-  @media (max-width:560px){h1{font-size:24px}.stage{padding:22px 18px}.ttime{flex-basis:70px}.sname{font-size:18px}}
+  @media (max-width:560px){h1{font-size:24px}.stage{padding:22px 18px}.ttime{flex-basis:70px}.sname{font-size:18px}.wishcards{grid-template-columns:1fr 1fr}.wishcard,.wishcard .txt{min-height:130px;height:130px}.wishcard b{font-size:16px}}
 </style>
 </head>
 <body>
@@ -123,16 +139,12 @@
     <div class="logo"><span class="dot">✦</span> 智慧文旅 · 南昌</div>
     <a class="backlink" href="/explore.html">← 回到地图</a>
   </div>
-
-  <!-- 向导区 -->
   <div id="wizard">
     <h1>你好，想去哪儿玩？</h1>
     <p class="sub">回答三个小问题，我帮你排一份真实的行程。</p>
     <div class="steps"><i class="s1 on"></i><i class="s2"></i><i class="s3"></i></div>
     <div id="stageBox"></div>
   </div>
-
-  <!-- 结果区 -->
   <div id="resultBox" hidden></div>
   <div class="foot" id="foot" hidden>说明：路线距离/时长与天气来自高德开放平台，票价与活动来自景区库；出行前请再确认景点开放时间。生成结果已做语义缓存，相同条件下重复查询秒出。</div>
 </div>
@@ -141,8 +153,57 @@
 const $ = s => document.querySelector(s);
 const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const PREF = [['历史','🏛'],['美食','🍜'],['亲子','👨‍👩‍👧'],['夜游','🌙'],['自然','🌿'],['摄影','📷'],['研学','🎓'],['休闲','🛋'],['演出','🎭'],['购物','🛍']];
-const CITIES = [['南昌','滕王阁 · 秋水广场',1],['九江','庐山 · 浔阳楼',0],['赣州','宋城 · 通天岩',0],['上饶','三清山 · 婺源',0]];
+
+/* ---------- 偏好大卡：图 + 标题 + 一句文案（图按城市+偏好生成） ---------- */
+const PREF = [
+  ['历史','🏛','听一段城里没有说倦的故事'],
+  ['美食','🍜','把当地味道吃个明白'],
+  ['亲子','🧸','陪孩子一起发现新鲜事'],
+  ['夜游','🌙','看灯光落下去的样子'],
+  ['自然','🌿','把肺里换成山野的气'],
+  ['摄影','📷','收几张别人拍不到的夜景'],
+  ['研学','🎓','边看边学，带着问题出发'],
+  ['休闲','🛋','什么也不赶，慢下来待着'],
+  ['演出','🎭','赶一场当地正在热闹的戏'],
+  ['购物','🛍','带点只属于这里的东西']
+];
+
+/* 城市场景色板：每城一套（北方/南方/山区 明显不同，避免张冠李戴） */
+const CITY_SCENE = {
+  '南昌': { sky:'#f5c9a8', land:'#c98f5a', water:'#8fc3d4', accent:'#7da25c', motif:'滕王阁 · 赣江 · 橙子' },
+  '九江': { sky:'#cfd9e2', land:'#5d7a6a', water:'#a9c9d9', accent:'#6e8f6a', motif:'庐山云海 · 浔阳江 · 瀑布' },
+  '赣州': { sky:'#f0d9b5', land:'#b57a4a', water:'#7ab0c6', accent:'#c9a24a', motif:'宋城城墙 · 城墙砖 · 脐橙' },
+  '上饶': { sky:'#dbe7d0', land:'#6f9562', water:'#9cc3c7', accent:'#8fb05a', motif:'三清山 · 婺源油菜花 · 徽派白墙' },
+  '哈尔滨': { sky:'#e6edf4', land:'#9fb3c8', water:'#bcd3e6', accent:'#c8d8e8', motif:'冰雪 · 松花江 · 冻梨' },
+  '北京': { sky:'#f3dcb8', land:'#b38b5e', water:'#9fb9c9', accent:'#c94f3a', motif:'故宫红墙 · 胡同 · 狮子' },
+  '西安': { sky:'#f0d0a4', land:'#b0804f', water:'#9db7c5', accent:'#c9a24a', motif:'城墙 · 钟楼 · 肉夹馍' }
+};
+
+/* 生成「该城市+该偏好」的 SVG 场景卡片（data URI，离线可用，绝不串图） */
+function sceneSvg(city, pref){
+  const c = CITY_SCENE[city] || CITY_SCENE['南昌'];
+  const emoji = {历史:'🏛',美食:'🍜',亲子:'🧸',夜游:'🌙',自然:'🌿',摄影:'📷',研学:'🎓',休闲:'🛋',演出:'🎭',购物:'🛍'}[pref] || '✦';
+  const night = pref === '夜游';
+  const sky = night ? '#16233f' : c.sky;
+  const sun = night ? '<circle cx="640" cy="70" r="26" fill="#ffe9a8" opacity=".9"/><circle cx="640" cy="70" r="40" fill="#ffe9a8" opacity=".15"/>' : `<circle cx="640" cy="60" r="34" fill="#fff" opacity=".55"/>`;
+  const extra = {
+    '历史': `<path d="M60 150h140v60H60z M75 150l55-30 55 30" fill="${c.land}" opacity=".9"/><path d="M75 210v-40h110v40" fill="#fff" opacity=".5"/>`,
+    '美食': `<ellipse cx="130" cy="190" rx="70" ry="16" fill="#fff" opacity=".7"/><path d="M70 175c10-30 110-30 120 0z" fill="#f5a742"/><path d="M90 175c5-14 30-18 40-2" stroke="#c96f2a" stroke-width="6" fill="none"/>`,
+    '亲子': `<circle cx="90" cy="170" r="24" fill="#ffcf5c"/><circle cx="140" cy="155" r="18" fill="#8fd0a8"/><circle cx="185" cy="172" r="21" fill="#f58f7c"/>`,
+    '夜游': `<path d="M0 200h260v40H0z" fill="#0f1a30" opacity=".7"/>` + [20,70,120,170,210].map((x,i)=>`<rect x="${x}" y="${120 - (i%3)*18}" width="16" height="${80+(i%3)*18}" fill="#ffe9a8" opacity=".65"/>`).join(''),
+    '自然': `<path d="M40 210l45-70 40 50 30-40 50 60z" fill="${c.accent}" opacity=".95"/><path d="M170 210l40-50 50 50z" fill="#8fbf6f" opacity=".8"/>`,
+    '摄影': `<rect x="80" y="140" width="90" height="60" rx="10" fill="#333" opacity=".8"/><circle cx="125" cy="170" r="20" fill="#9fb9c9"/><circle cx="125" cy="170" r="10" fill="#333"/>`,
+    '研学': `<rect x="80" y="130" width="80" height="90" rx="6" fill="#fff" opacity=".85"/><path d="M95 150h50M95 165h50M95 180h30" stroke="#b0804f" stroke-width="5"/>`,
+    '休闲': `<path d="M30 200h200" stroke="#fff" stroke-width="6" opacity=".6"/><path d="M80 200c0-40 20-60 50-60s50 20 50 60" fill="none" stroke="#8d6e63" stroke-width="8"/>`,
+    '演出': `<circle cx="140" cy="130" r="26" fill="#e8756a"/><path d="M140 156l-10 40h20z" fill="#e8756a"/>`,
+    '购物': `<path d="M90 160h100l-10 50H100z" fill="#e0a14a"/><path d="M110 160c0-28 60-28 60 0" fill="none" stroke="#b5442e" stroke-width="6"/>`
+  }[pref] || '';
+  const hills = `<path d="M0 210c60-30 110-40 160-20s90 20 140 6v60H0z" fill="${c.land}" opacity=".55"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 240"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="${night ? '#2a3b5c' : '#fff5e6'}"/></linearGradient></defs><rect width="760" height="240" fill="url(#g)"/>${sun}${hills}<path d="M0 190c120-18 260-10 380 0s260 14 380 0v50H0z" fill="${c.water}" opacity=".8"/>${extra}<text x="30" y="42" font-size="26" font-family="Microsoft YaHei, sans-serif">${emoji}</text><text x="740" y="40" font-size="20" text-anchor="end" font-family="KaiTi, STKaiti, serif" fill="#fff" opacity=".9">${esc(c.motif)}</text><text x="700" y="120" font-size="64" text-anchor="middle" opacity=".35">${emoji}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+const CITIES = [['南昌','滕王阁 · 秋水广场',1],['九江','庐山 · 浔阳楼',0],['赣州','宋城 · 通天岩',0],['上饶','三清山 · 婺源',0],['哈尔滨','冰雪大世界 · 中央大街',0],['北京','故宫 · 胡同',0]];
 const FONT = name => {
   const n = String(name || '');
   if (/滕王阁|阁|楼|塔|祠|寺|古|纪念馆|博物馆|万寿宫/.test(n)) return 'ancient';
@@ -152,17 +213,12 @@ const FONT = name => {
 const json = (url, opt) => fetch(url, Object.assign({headers:{'Content-Type':'application/json'}}, opt || {})).then(r => r.json());
 const tomorrow = () => { const d = new Date(); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); };
 
-// ---------- 向导状态 ----------
 const ans = { city:'南昌', days:2, prefs:[], people:2, budget:300, startDate:'', transport:'WALKING', style:'悠闲' };
-(function init(){
-  // 演示数据里活动在 2027-01-01 附近；还没到这一天时默认列 2027-01-01，否则默认明天
-  ans.startDate = (new Date() < new Date('2027-01-01T00:00:00+08:00')) ? '2027-01-01' : tomorrow();
-})();
+(function init(){ ans.startDate = (new Date() < new Date('2027-01-01T00:00:00+08:00')) ? '2027-01-01' : tomorrow(); })();
 let step = 1;
 
-function renderSteps(){
-  document.querySelectorAll('.steps i').forEach((el,i) => el.classList.toggle('on', i < step));
-}
+function renderSteps(){ document.querySelectorAll('.steps i').forEach((el,i) => el.classList.toggle('on', i < step)); }
+
 function go(stepN){
   step = stepN; renderSteps();
   const box = $('#stageBox');
@@ -174,7 +230,7 @@ function go(stepN){
       <div class="tiles">${CITIES.map(([c, hint, on]) => `<button class="tile ${c===ans.city?'on':''}" data-city="${c}"><span class="ic">${on?'📍':'🗺'}</span><b>${c}</b><small>${hint}</small></button>`).join('')}</div>
       <p class="q" style="margin-top:26px;font-size:17px">玩几天？</p>
       <div class="daysrow">${[1,2,3,4,5].map(d => `<button class="tile ${d===ans.days?'on':''}" data-days="${d}"><b>${d}</b><small>天</small></button>`).join('')}</div>
-      <div class="actions"><button class="btn primary big" id="next1">下一步 · 选兴趣 →</button></div>
+      <div class="actions"><button class="btn primary big" id="next1">下一步 · 想感受什么 →</button></div>
     </div>`;
     box.querySelectorAll('[data-city]').forEach(b => b.onclick = () => { ans.city = b.dataset.city; box.querySelectorAll('[data-city]').forEach(x => x.classList.toggle('on', x === b)); });
     box.querySelectorAll('[data-days]').forEach(b => b.onclick = () => { ans.days = +b.dataset.days; box.querySelectorAll('[data-days]').forEach(x => x.classList.toggle('on', x === b)); });
@@ -182,9 +238,12 @@ function go(stepN){
   } else if (step === 2) {
     box.innerHTML = `<div class="stage">
       <p class="steplabel">第 2 步 · 共 3 步</p>
-      <h2 class="q">这次想要什么感觉？</h2>
-      <p class="qhint">可多选，也可以跳过——我会按最热门的来。</p>
-      <div class="prefs">${PREF.map(([k,em]) => `<button class="pref ${ans.prefs.includes(k)?'on':''}" data-pref="${k}"><span class="em">${em}</span>${k}</button>`).join('')}</div>
+      <h2 class="q">这一趟，想着重感受${esc(ans.city)}的什么？</h2>
+      <p class="qhint">可多选（最多 5 个），也可以跳过——我会按最热门的来。配图随城市和主题变化。</p>
+      <div class="wishcards">${PREF.map(([k,em,tip]) => `<button class="wishcard ${ans.prefs.includes(k)?'on':''}" data-pref="${k}">
+        <img class="pic" src="${sceneSvg(ans.city, k)}" alt="">
+        <span class="em">${em}</span><span class="tick">✓</span>
+        <span class="txt"><b>${k}</b><small>${tip}</small></span></button>`).join('')}</div>
       <div class="actions"><button class="btn ghost big" id="back2">← 上一步</button><button class="btn primary big" id="next2">下一步 · 人数和预算 →</button></div>
     </div>`;
     box.querySelectorAll('[data-pref]').forEach(b => b.onclick = () => {
@@ -201,15 +260,16 @@ function go(stepN){
       <p class="qhint">只是门票参考，花不完也没关系。</p>
       <div class="row2">
         <div>
-          <div class="steplabel">出行人数</div>
+          <div class="fieldlabel">出行人数</div>
+          <div class="people" id="peopleRow"></div>
           <div class="stepper"><button id="pMinus">−</button><span class="num" id="pNum">${ans.people}</span><span class="unit">人</span><button id="pPlus">+</button></div>
         </div>
         <div>
-          <div class="steplabel">出发日期</div>
+          <div class="fieldlabel">出发日期</div>
           <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="date" id="startDate" value="${ans.startDate}" style="font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px"></div>
         </div>
       </div>
-      <div class="steplabel">人均预算（含门票 · 元）</div>
+      <div class="fieldlabel">人均预算（含门票 · 元）</div>
       <div class="stepper"><button id="bMinus">−</button><span class="num" id="bNum">${ans.budget}</span><span class="unit">元 / 人</span><button id="bPlus">+</button></div>
       <div class="budgetline">${[150,300,500,800,1200].map(v => `<button class="${v===ans.budget?'on':''}" data-budget="${v}">¥${v}</button>`).join('')}</div>
       <h2 class="q" style="margin-top:26px;font-size:17px">喜欢怎么走？</h2>
@@ -217,9 +277,18 @@ function go(stepN){
       <div class="budgetline" id="styleLine" style="margin-top:10px">${['悠闲','紧凑','深度游'].map(s => `<button class="${ans.style===s?'on':''}" data-style="${s}">${s}</button>`).join('')}</div>
       <div class="actions"><button class="btn ghost big" id="back3">← 上一步</button><button class="btn primary big" id="planBtn">✦ 帮我排行程</button></div>
     </div>`;
-    const bind = (id, delta, min, max) => $(id).onclick = () => { ans[id[0]==='p'?'people':'budget'] = Math.max(min, Math.min(max, ans[id[0]==='p'?'people':'budget'] + delta)); $('#pNum') && ($('#pNum').textContent = ans.people); $('#bNum') && ($('#bNum').textContent = ans.budget); };
-    $('#pMinus').onclick = () => { ans.people = Math.max(1, ans.people - 1); $('#pNum').textContent = ans.people; };
-    $('#pPlus').onclick = () => { ans.people = Math.min(20, ans.people + 1); $('#pNum').textContent = ans.people; };
+    const personEm = ['🧑','👩','👨','🧒','👵','👴','🧕','👦','👧','🧑'];
+    const renderPeople = (onlyNew) => {
+      const row = $('#peopleRow'); row.innerHTML = '';
+      for (let i = 0; i < ans.people; i++) {
+        const s = document.createElement('span'); s.className = 'person'; s.textContent = personEm[i % personEm.length];
+        s.style.animationDelay = (onlyNew ? 0 : i * 60) + 'ms';
+        row.appendChild(s);
+      }
+    };
+    renderPeople(false);
+    $('#pMinus').onclick = () => { if (ans.people > 1) ans.people--; $('#pNum').textContent = ans.people; renderPeople(true); };
+    $('#pPlus').onclick = () => { if (ans.people < 20) ans.people++; $('#pNum').textContent = ans.people; renderPeople(true); };
     $('#bMinus').onclick = () => { ans.budget = Math.max(0, ans.budget - 50); $('#bNum').textContent = ans.budget; };
     $('#bPlus').onclick = () => { ans.budget = Math.min(5000, ans.budget + 50); $('#bNum').textContent = ans.budget; };
     box.querySelectorAll('[data-budget]').forEach(b => b.onclick = () => { ans.budget = +b.dataset.budget; $('#bNum').textContent = ans.budget; box.querySelectorAll('[data-budget]').forEach(x => x.classList.toggle('on', x === b)); });
@@ -234,7 +303,7 @@ function go(stepN){
 // ---------- 生成 ----------
 let currentPlan = null;
 async function plan(){
-  const btn = $('#planBtn'); btn.disabled = true;
+  const btn = $('#planBtn'); if (btn) btn.disabled = true;
   $('#stageBox').innerHTML = `<div class="stage"><div class="thinking"><div class="orbit"></div><b>正在为你规划行程…</b><span>查高德路线 · 看天气 · 排景点，通常几秒</span></div></div>`;
   renderSteps();
   const body = { city: ans.city, days: ans.days, people: ans.people, budget: ans.budget, preference: ans.prefs, startDate: ans.startDate, transport: ans.transport, travelStyle: ans.style };
@@ -272,13 +341,38 @@ function showResult(d){
     html += '</div></div>';
   });
   if (d.warnings && d.warnings.length) html += `<div class="sinfo" style="margin-top:8px">${d.warnings.map(esc).join('<br>')}</div>`;
-  html += `<div class="result-actions"><button class="btn primary" id="saveBtn">保存并公开（可分享）</button><button class="btn ghost" id="fbGood">👍 有用</button><button class="btn ghost" id="fbBad">👎 不好</button><button class="btn ghost" id="againBtn">↺ 重新排</button></div>`;
+  html += `<div class="result-actions"><button class="btn primary" id="saveBtn">保存并公开（可分享）</button><button class="btn ghost" id="fbGood">👍 有用</button><button class="btn ghost" id="fbBad">👎 不好</button><button class="btn ghost" id="swapBtn">↺ 换个地点</button></div>`;
+  html += `<div class="swap" id="swapBox" hidden><h4>不想去这里面某个地方？点一个候选换掉它（保持总时长接近）</h4><div class="cands" id="cands"></div></div>`;
   $('#resultBox').innerHTML = html;
   $('#saveBtn').onclick = save;
   $('#fbGood').onclick = () => fb(5, '行程很实用');
   $('#fbBad').onclick = () => fb(1, '还可以再改进');
-  $('#againBtn').onclick = () => { $('#resultBox').hidden = true; $('#wizard').hidden = false; $('#foot').hidden = true; go(1); };
+  $('#swapBtn').onclick = () => openSwap();
   window.scrollTo({top: 0, behavior: 'smooth'});
+}
+async function openSwap(){
+  const box = $('#swapBox'); box.hidden = !box.hidden; if (box.hidden) return;
+  const c = $('#cands'); c.innerHTML = '<span class="sinfo">正在找候选景点…</span>';
+  try {
+    const j = await fetch('/api/v1/resource/spot').then(r => r.json());
+    const all = (j.data || []);
+    const used = new Set((currentPlan.dayPlans || []).flatMap(d => (d.spots || []).map(s => s.spotId)));
+    const rest = all.filter(s => !used.has(s.id));
+    if (!rest.length) { c.innerHTML = '<span class="sinfo">暂时没有更多候选了</span>'; return; }
+    c.innerHTML = rest.map(s => `<button class="cand" data-id="${s.id}"><span class="em">${/动物园|乐园/.test(s.name) ? '🎡' : /博物馆|纪念馆/.test(s.name) ? '🏛' : /夜市|食/.test(s.name) ? '🍜' : '📍'}</span><span><b>${esc(s.name)}</b><br><span class="sub2">${esc(s.highlights || '')}</span></span></button>`).join('');
+    c.querySelectorAll('.cand').forEach(b => b.onclick = () => swapOne(+b.dataset.id));
+  } catch (e) { c.innerHTML = '<span class="sinfo">加载失败</span>'; }
+}
+async function swapOne(spotId){
+  // 直接把候选景点塞进「今天最后一个位置」太重；这里用重新生成 + 告诉模型优先包含该点更稳
+  try {
+    const j = await fetch('/api/v1/resource/spot/' + spotId).then(r => r.json());
+    const sp = j.data; if (!sp) throw new Error('景点不存在');
+    toast('想把「' + sp.name + '」加进行程，正在重排…');
+    const body = { city: ans.city, days: ans.days, people: ans.people, budget: ans.budget, preference: ans.prefs, startDate: ans.startDate, transport: ans.transport, travelStyle: ans.style, mustInclude: sp.name, bypassCache: true };
+    const r = await json('/api/v1/ai/plan', { method:'POST', body: JSON.stringify(body) });
+    if (r.code === 200) { currentPlan = r.data; showResult(currentPlan); toast('已按你的选择重排'); } else toast(r.message || '重排失败');
+  } catch (e) { toast('换地点失败：' + (e.message || '')); }
 }
 async function save(){
   try {

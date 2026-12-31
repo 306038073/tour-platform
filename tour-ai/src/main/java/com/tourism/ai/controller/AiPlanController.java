@@ -58,8 +58,9 @@ public class AiPlanController {
         String style = str(body.get("travelStyle"), "悠闲");
         String routeMode = str(body.get("routeMode"), "AUTO");
         boolean bypass = Boolean.TRUE.equals(body.get("bypassCache")) || "true".equals(String.valueOf(body.get("bypassCache")));
+        List<String> mustInclude = list(body.get("mustInclude"));
 
-        Map<String, Object> res = planService.plan(city, days, people, budget, pref, date, tr, style, routeMode, bypass, uid, null);
+        Map<String, Object> res = planService.plan(city, days, people, budget, pref, date, tr, style, routeMode, bypass, uid, null, mustInclude);
 
         // 记录会话与消息（有登录用户才记）
         try {

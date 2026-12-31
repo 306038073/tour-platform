@@ -25,13 +25,23 @@
 
   /* 布局：左栏 + 内容 */
   main{max-width:1240px;margin:26px auto 40px;padding:0 22px;display:grid;grid-template-columns:210px 1fr;gap:28px}
-  nav{display:flex;flex-direction:column;gap:14px;position:sticky;top:88px;align-self:start}
-  nav .group{font-size:11px;color:#a39b8c;letter-spacing:2px;padding:0 10px 4px}
-  nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:12px;color:#4b5563;font-size:13.5px;transition:background .18s,color .18s,transform .18s var(--spring)}
-  nav button svg{width:17px;height:17px;flex:none;opacity:.75}
-  nav button:hover{background:#efe9dd;color:var(--ink);transform:translateX(2px)}
-  nav button.on{background:#fff;color:var(--accent);font-weight:700;box-shadow:0 4px 14px rgba(31,36,48,.08)}
+  nav{display:flex;flex-direction:column;gap:10px;position:sticky;top:88px;align-self:start;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px 12px;box-shadow:0 10px 30px rgba(31,36,48,.05)}
+  .navsearch{display:flex;align-items:center;gap:6px;background:#f6f3ec;border-radius:12px;padding:8px 10px;margin-bottom:4px}
+  .navsearch input{border:0;background:transparent;outline:0;font:inherit;font-size:12.5px;width:100%;color:var(--ink)}
+  .navsearch svg{width:14px;height:14px;color:#a39b8c;flex:none}
+  nav details{border:0;margin:0}
+  nav summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:11px;color:#a39b8c;letter-spacing:2px;padding:6px 10px 4px;user-select:none}
+  nav summary::-webkit-details-marker{display:none}
+  nav summary::before{content:"▾";font-size:9px;transition:transform .2s;display:inline-block}
+  nav details:not([open]) summary::before{transform:rotate(-90deg)}
+  nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;border-radius:12px;color:#4b5563;font-size:13.5px;transition:background .18s,color .18s,transform .18s var(--spring),box-shadow .18s;position:relative}
+  nav button svg{width:17px;height:17px;flex:none;opacity:.7;transition:transform .18s var(--spring)}
+  nav button:hover{background:#f3efe6;color:var(--ink);transform:translateX(2px)}
+  nav button:hover svg{transform:scale(1.15) rotate(-4deg);opacity:1}
+  nav button.on{background:linear-gradient(90deg,#fff3ee,#fff);color:var(--accent);font-weight:700;box-shadow:0 4px 14px rgba(31,36,48,.08)}
   nav button.on svg{opacity:1}
+  nav button.on::after{content:"";position:absolute;right:8px;width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(181,72,47,.45)}100%{box-shadow:0 0 0 8px rgba(181,72,47,0)}}
 
   section{min-height:60vh}
   h2{font-size:22px;margin:0 0 4px;font-weight:700;letter-spacing:.3px}
@@ -102,21 +112,28 @@
 
 <main id="appView" hidden>
   <nav id="nav">
-    <div class="group">工作台</div>
-    <button data-tab="dash" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>总览</button>
-    <div class="group">交易</div>
-    <button data-tab="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12l2 5H4z"/><path d="M5 8v12h14V8M9 21v-6h6v6"/></svg>订单</button>
-    <button data-tab="verify"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>核销 / 退款</button>
-    <div class="group">内容与营销</div>
-    <button data-tab="content"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>内容审核</button>
-    <button data-tab="marketing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-7-7 18-2.5-7.5z"/></svg>营销中心</button>
-    <div class="group">资源</div>
-    <button data-tab="resource"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-7h6v7"/></svg>景区 / 住宿</button>
-    <button data-tab="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.6L12 15.7 7 18.4l1.2-5.6L4 8.9l5.6-.6z"/></svg>AI 洞察</button>
-    <div class="group">系统</div>
-    <button data-tab="sensitive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>敏感词库</button>
-  </nav>
-  <section id="view"></section>
+    <div class="navsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="navSearch" placeholder="找功能，比如：订单 / 审核 / 秒杀"></div>
+    <details open><summary>工作台</summary>
+      <button data-tab="dash" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>总览</button>
+    </details>
+    <details open><summary>交易</summary>
+      <button data-tab="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12l2 5H4z"/><path d="M5 8v12h14V8M9 21v-6h6v6"/></svg>订单</button>
+      <button data-tab="verify"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>核销 / 退款</button>
+    </details>
+    <details open><summary>内容与营销</summary>
+      <button data-tab="content"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/></svg>内容审核</button>
+      <button data-tab="marketing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-7-7 18-2.5-7.5z"/></svg>营销中心</button>
+    </details>
+    <details open><summary>资源</summary>
+      <button data-tab="resource"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>景区与住宿</button>
+    </details>
+    <details open><summary>AI</summary>
+      <button data-tab="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.6L12 15.7 7 18.4l1.2-5.6L4 9l5.6-.6z"/></svg>AI 洞察</button>
+    </details>
+    <details><summary>系统</summary>
+      <button data-tab="sensitive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>敏感词库</button>
+    </details>
+  </nav>  <section id="view"></section>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -152,6 +169,8 @@ function showApp(){$('#loginView').hidden=true;$('#appView').hidden=false;$('#us
 const tabs={};
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;window.go(b.dataset.tab)});
 window.go=function(n){document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===n));loadTab(n)};
+// 侧栏搜索：只显示匹配的功能，命中时自动展开分组
+(function(){const inp=$('#navSearch');if(!inp)return;inp.addEventListener('input',()=>{const q=inp.value.trim().toLowerCase();document.querySelectorAll('#nav details').forEach(d=>{let any=false;d.querySelectorAll('button').forEach(b=>{const hit=!q||b.textContent.toLowerCase().includes(q)||b.dataset.tab.includes(q);b.style.display=hit?'':'none';if(hit)any=true});d.style.display=any?'':'none';if(q&&any)d.open=true});});})();
 async function loadTab(name){const f=tabs[name];if(!f)return;$('#view').innerHTML='<div class="empty">加载中…</div>';try{await f()}catch(e){$('#view').innerHTML=`<div class="empty">加载失败：${esc(e.message)}</div>`}}
 
 // ---------- 总览 ----------
