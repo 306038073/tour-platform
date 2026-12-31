@@ -130,6 +130,7 @@
   .pin-inner{overflow:hidden}
   /* world 不再整体缩放后：pins 容器脱离 world 坐标流，直接铺满屏幕；区域名层同理（JS 写屏幕坐标） */
   #pins{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:5;overflow:hidden;pointer-events:none}
+  .pin{pointer-events:auto}
   .world svg{pointer-events:none}
   #districtLayer text{font-size:calc(24px * var(--dsz, 1))}
 
@@ -755,6 +756,9 @@ function placeCardFor(it){
 function closeSpot(){ document.getElementById('spotCard').classList.remove('show'); currentKey = null; }
 document.getElementById('closeX').onclick = closeSpot;
 viewport.addEventListener('click', e => { if (!e.target.closest('.pin')) closeSpot(); });
+// 点位层已移出 viewport 成为屏幕层：点击空白处也要能关闭信息卡
+document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.pin, .spot-card, .viewport')) return; closeSpot(); });
+
 document.getElementById('toggleMore').onclick = () => {
   const more = document.getElementById('spMore');
   more.hidden = !more.hidden;
