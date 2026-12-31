@@ -377,11 +377,13 @@ function layoutPins(level){
       if (used.has(i)) return;
       const grp = [f]; used.add(i);
       let grow = true;
-      while (grow) {           // 简单贪心扩散：把半径内的都吸进来
+      while (grow) {           // 贪心扩散：把半径内的都吸进来
         grow = false;
+        // 关键：快照当前组再扩散——直接 for...of grp 时同一轮里 push 会让迭代器继续读到新元素，导致死循环/卡死
+        const snap = grp.slice();
         for (let j = 0; j < pts.length; j++) {
           if (used.has(j)) continue;
-          for (const m of grp) {
+          for (const m of snap) {
             if (Math.hypot(pts[j].sx - m.sx, pts[j].sy - m.sy) < cfg.clusterPx) { grp.push(pts[j]); used.add(j); grow = true; break; }
           }
         }
@@ -435,6 +437,18 @@ function toggleFav(){
 
 /* ---------- 地图分层：底图瓦片 + 区域名 + 点位，全部由同一个相机 camW2S 驱动 ---------- */
 let curSx = wx => wx, curSy = wy => wy;
+function pickTileZoom(){
+  const W = window.innerWidth, H = window.innerHeight;
+  const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + 0.01, ORIGIN.lat - 0.01);
+  for (let z = 18; z >= 3; z--) {
+    const sTx = (lngToTileX(ORIGIN.lng + 0.01, z) - lngToTileX(ORIGIN.lng, z)) * 256 / (w1[0] - w0[0]);
+    const k = view.s / sTx;              // 瓦片像素 → 屏幕像素
+    const tilePx = 256 * k;
+    const tiles = (W / tilePx + 2) * (H / tilePx + 2);
+    if (tilePx >= 200 && tiles <= 260) return z;   // 瓦片够大、数量可控
+  }
+  return 3;
+}
 let lastTileCam = '';
 function renderMapLayers(){
   const W = window.innerWidth, H = window.innerHeight;
@@ -442,12 +456,9 @@ function renderMapLayers(){
   const bg = document.getElementById('tilebg');
   bg.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:1;background:#e9ede9;overflow:hidden';
   curSx = wx => camW2S(wx, 0)[0]; curSy = wy => camW2S(0, wy)[1];
-  // 视口四角对应的经纬度
-  const wll = (sx, sy) => [ORIGIN.lng + (((sx - view.x) / view.s) - CX) / KM_PER_X / 97.4, ORIGIN.lat - ((((sy - view.y) / view.s) - CY)) / KM_PER_X / 110.9];
-  const tl = wll(0, 0), br = wll(W, H);
-  // 视口内瓦片像素跨度 → 选 z 级让底图像素与屏幕像素比例恰好等于 view.s（不依赖经验常量）
-  const zBest = Math.log2(Math.pow(2, 22) * 256 / (Math.max(1e-6, (br[0] - tl[0]) / 360) * W));
-  const z = Math.max(3, Math.min(18, Math.round(zBest)));
+  // 选 z 级：目标是"一张瓦片在屏幕上约 256~330px"（k=瓦片像素→屏幕像素的放大倍数≈1），
+  // 这样视口只需 ~50 张瓦片。原公式算出的 z=18 时一张瓦片仅 1.5px，需要 44 万张瓦片 → 主线程卡死、页面白屏。
+  const z = pickTileZoom();
   const X = lng => lngToTileX(lng, z) * 256, Y = lat => latToTileY(lat, z) * 256;
   // 世界像素与瓦片像素的换算：lng/lat 两个锚点 → 得到 s_t 与偏移（每级 z 重新求，保证任何缩放级别底图与点位同速）
   const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + 0.01, ORIGIN.lat - 0.01);
@@ -495,9 +506,7 @@ function verifyAlignment(lng, lat){
   const [px, py] = camW2S(wx, wy);
   const W = window.innerWidth, H = window.innerHeight;
   // 复算当前 z（与 renderMapLayers 同一公式）
-  const wll = (sx, sy) => [ORIGIN.lng + (((sx - view.x) / view.s) - CX) / KM_PER_X / 97.4, ORIGIN.lat - ((((sy - view.y) / view.s) - CY)) / KM_PER_X / 110.9];
-  const tl = wll(0, 0), br = wll(W, H);
-  const z = Math.max(3, Math.min(18, Math.round(Math.log2(Math.pow(2, 22) * 256 / (Math.max(1e-6, (br[0] - tl[0]) / 360) * W)))));
+  const z = pickTileZoom();
   const X = l => lngToTileX(l, z) * 256, Y = l => latToTileY(l, z) * 256;
   const w0 = project(ORIGIN.lng, ORIGIN.lat), w1 = project(ORIGIN.lng + 0.01, ORIGIN.lat - 0.01);
   const sTx = (X(ORIGIN.lng + 0.01) - X(ORIGIN.lng)) / (w1[0] - w0[0]), sTy = (Y(ORIGIN.lat - 0.01) - Y(ORIGIN.lat)) / (w1[1] - w0[1]);
